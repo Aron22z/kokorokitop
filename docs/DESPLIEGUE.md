@@ -46,11 +46,18 @@ En Render → `kokorokito` → **Settings → Custom Domains** agregue, por ejem
 
 Cada cambio que se sube a la rama principal en GitHub se **despliega solo** (`autoDeploy`). Si algo sale mal, en Render → **Events** se puede volver a un despliegue anterior con **Rollback**.
 
-## Alternativa económica: Neon Free
+## Alternativa sin tarjeta: Render Free + Neon Free (`render-free.yaml`)
 
-1. Cree un proyecto en **neon.tech**, región AWS us-east-1, y copie la **connection string**, que incluye `sslmode=require`.
-2. En `render.yaml` borre el bloque `databases:` y la variable `DATABASE_URL` con `fromDatabase`.
-3. Despliegue el Blueprint y luego, en **Environment**, agregue `DATABASE_URL` con la cadena de Neon.
+1. Cree una cuenta en **neon.tech**, por ejemplo con GitHub. Luego cree un proyecto con estos datos:
+   - nombre `kokorokito`;
+   - región **AWS US East 1 (N. Virginia)**;
+   - Postgres 17.
+2. En **Connect**, copie la **connection string**. Empieza con `postgresql://` e incluye `sslmode=require`.
+3. En Render vaya a **New → Blueprint**, elija el repositorio y, en **Blueprint Path**, escriba `render-free.yaml`.
+4. Cuando Render pida `DATABASE_URL`, pegue la cadena de Neon y aplique.
+5. Siga desde el paso 5 de la sección anterior.
+
+Para pasar a pago más adelante, cambie en Render → `kokorokito` → **Settings → Instance Type** de Free a **Starter**. Los datos no se mueven: siguen en Neon.
 
 Tenga en cuenta las limitaciones del plan gratuito de Neon:
 

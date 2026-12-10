@@ -1,0 +1,26 @@
+# Blueprint GRATIS de Render (sin tarjeta): servicio web Free + base de datos en Neon Free.
+# Uso: Render → New → Blueprint → repositorio → Blueprint Path: render-free.yaml
+# Al aplicar, Render pide DATABASE_URL: pegar la cadena de conexión de Neon.
+# Limitación: el plan Free se duerme tras 15 min sin uso (el primer acceso tarda ~1 min).
+# Para pasar a pago más adelante: cambiar plan a starter en Render (los datos siguen en Neon).
+services:
+  - type: web
+    name: kokorokito
+    runtime: node
+    plan: free
+    region: virginia         # cerca de Neon "AWS US East 1 (N. Virginia)"
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: America/Lima
+      - key: BUSINESS_NAME
+        value: Kokorokito
+      - key: SETUP_KEY
+        generateValue: true  # se lee en Render → kokorokito → Environment
+      - key: DATABASE_URL
+        sync: false          # Render la pide al crear el Blueprint (cadena de Neon)
