@@ -1,0 +1,30 @@
+{
+  "name": "kokorokito",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistema web de pedidos, cocina y caja para la pollería Kokorokito",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "node --watch server/index.js",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "test": "node --test --test-concurrency=1 test/",
+    "reset-password": "node server/reset-password.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@fontsource-variable/fraunces": "^5.3.1",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.2"
+  }
+}

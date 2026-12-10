@@ -1,0 +1,33 @@
+# Blueprint de Render: crea el servicio web y la base de datos PostgreSQL.
+# Uso: Render → New → Blueprint → seleccionar este repositorio.
+services:
+  - type: web
+    name: kokorokito
+    runtime: node
+    plan: starter            # siempre encendido (el plan free se duerme y pierde el tiempo real)
+    region: virginia         # debe ser la misma región que la base de datos
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: America/Lima
+      - key: BUSINESS_NAME
+        value: Kokorokito
+      - key: SETUP_KEY
+        generateValue: true  # se lee en Render → kokorokito → Environment
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kokorokito-db
+          property: connectionString
+
+databases:
+  - name: kokorokito-db
+    databaseName: kokorokito
+    plan: basic-256mb
+    region: virginia
+    postgresMajorVersion: "17"
+    ipAllowList: []          # sin acceso desde internet; solo el servicio web (red interna)
