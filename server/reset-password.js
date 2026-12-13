@@ -1,5 +1,5 @@
 // Mantenimiento: restablecer la contraseña de un usuario desde la consola del hosting
-// (por ejemplo, si el único cajero perdió su contraseña y sus códigos de recuperación).
+// (por ejemplo, si la única cuenta de gerencia perdió su contraseña y sus códigos de recuperación).
 //
 //   npm run reset-password -- <usuario>
 //

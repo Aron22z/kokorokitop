@@ -16,22 +16,24 @@ const toUser = (u) => ({
 });
 
 function parseRole(role) {
-  if (!ROLES.includes(role)) throw badRequest('Perfil inválido: use MOZO, HORNERO o CAJERO');
+  if (!ROLES.includes(role)) throw badRequest('Perfil inválido: use MOZO, HORNERO, CAJERO o GERENCIA');
   return role;
 }
 
-async function activeCajeros(q, excludeId) {
+async function activeGerencias(q, excludeId) {
+  // Serializa los cambios de cuentas de gerencia: dos gerencias no pueden desactivarse a la vez.
+  await q.query('SELECT pg_advisory_xact_lock(4207002)');
   return (await q.query(
-    "SELECT count(*)::int AS n FROM users WHERE role = 'CAJERO' AND active AND id <> $1",
+    "SELECT count(*)::int AS n FROM users WHERE role = 'GERENCIA' AND active AND id <> $1",
     [excludeId],
   )).rows[0].n;
 }
 
-/** ADMINISTRAR USUARIOS — solo CAJERO. */
+/** ADMINISTRAR USUARIOS y AUDITORÍA — solo GERENCIA. */
 export function userRoutes(ctx) {
   const r = express.Router();
   const { db } = ctx;
-  const cajero = requireAuth(['CAJERO']);
+  const gerencia = requireAuth(['GERENCIA']);
 
   async function loadUser(q, id) {
     const u = (await q.query('SELECT * FROM users WHERE id = $1 FOR UPDATE', [id])).rows[0];
@@ -40,7 +42,7 @@ export function userRoutes(ctx) {
   }
   const idParam = (req) => assertInt(Number(req.params.id), 'id', 1, 2 ** 31 - 1);
 
-  r.get('/users', cajero, async (_req, res) => {
+  r.get('/users', gerencia, async (_req, res) => {
     const { rows } = await db.query(
       `SELECT u.*, (SELECT max(last_seen_at) FROM sessions s WHERE s.user_id = u.id) AS last_seen_at
          FROM users u ORDER BY u.active DESC, u.role, u.full_name`,
@@ -48,7 +50,7 @@ export function userRoutes(ctx) {
     res.json({ users: rows.map(toUser) });
   });
 
-  r.post('/users', cajero, async (req, res) => {
+  r.post('/users', gerencia, async (req, res) => {
     const username = normalizeUsername(req.body?.username);
     const fullName = cleanText(req.body?.fullName, 'El nombre', { required: true, max: 80 });
     const role = parseRole(req.body?.role);
@@ -68,7 +70,7 @@ export function userRoutes(ctx) {
     res.status(201).json({ user: toUser(user) });
   });
 
-  r.patch('/users/:id', cajero, async (req, res) => {
+  r.patch('/users/:id', gerencia, async (req, res) => {
     const id = idParam(req);
     const now = ctx.now();
     const user = await db.tx(async (q) => {
@@ -80,8 +82,8 @@ export function userRoutes(ctx) {
       };
       if (next.role !== u.role) {
         if (u.id === req.user.id) throw badRequest('No puede cambiar su propio perfil');
-        if (u.role === 'CAJERO' && u.active && (await activeCajeros(q, u.id)) === 0) {
-          throw badRequest('Debe quedar al menos un cajero activo');
+        if (u.role === 'GERENCIA' && u.active && (await activeGerencias(q, u.id)) === 0) {
+          throw badRequest('Debe quedar al menos una cuenta de gerencia activa');
         }
       }
       const updated = (await q.query(
@@ -99,7 +101,7 @@ export function userRoutes(ctx) {
     res.json({ user: toUser(user) });
   });
 
-  r.post('/users/:id/reset-password', cajero, async (req, res) => {
+  r.post('/users/:id/reset-password', gerencia, async (req, res) => {
     const id = idParam(req);
     if (id === req.user.id) throw badRequest('Para cambiar su propia contraseña use "Mi perfil"');
     const temp = validatePassword(req.body?.tempPassword, 'La contraseña temporal');
@@ -117,7 +119,7 @@ export function userRoutes(ctx) {
     res.json({ ok: true });
   });
 
-  r.post('/users/:id/active', cajero, async (req, res) => {
+  r.post('/users/:id/active', gerencia, async (req, res) => {
     const id = idParam(req);
     const active = req.body?.active;
     if (typeof active !== 'boolean') throw badRequest('Indique si el usuario queda activo o inactivo');
@@ -125,8 +127,8 @@ export function userRoutes(ctx) {
     const now = ctx.now();
     const user = await db.tx(async (q) => {
       const u = await loadUser(q, id);
-      if (!active && u.role === 'CAJERO' && (await activeCajeros(q, u.id)) === 0) {
-        throw badRequest('Debe quedar al menos un cajero activo');
+      if (!active && u.role === 'GERENCIA' && (await activeGerencias(q, u.id)) === 0) {
+        throw badRequest('Debe quedar al menos una cuenta de gerencia activa');
       }
       const updated = (await q.query('UPDATE users SET active = $2, updated_at = $3 WHERE id = $1 RETURNING *', [id, active, now])).rows[0];
       if (!active) await revokeUserSessions(q, id, now);
@@ -140,7 +142,7 @@ export function userRoutes(ctx) {
     res.json({ user: toUser(user) });
   });
 
-  r.get('/audit', cajero, async (req, res) => {
+  r.get('/audit', gerencia, async (req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
     const { rows } = await db.query(
       `SELECT a.id, a.action, a.entity, a.entity_id, a.details, a.created_at, u.full_name AS user_name

@@ -1,12 +1,12 @@
 # Manual del CAJERO
 
-La pantalla del cajero está pensada para una **computadora**. El menú está a la izquierda y tiene tres grupos: **Operación**, **Caja** y **Administración**.
+La pantalla del cajero está pensada para una **computadora**. El menú está a la izquierda y tiene tres grupos: **Operación**, **Caja** y **Cuenta**.
 
-## 0. Instalación inicial (solo la primera vez)
+El cajero se encarga **solo de la caja**: apertura, cobros, movimientos, talonarios y cierre. La carta y los precios, los usuarios, el historial de cierres y la auditoría son de **gerencia** (vea MANUAL-GERENCIA.md).
 
-1. Abra el enlace del sistema. Aparece **"Instalación inicial: cree el usuario cajero"**.
-2. Escriba la **clave de instalación** (variable `SETUP_KEY`; vea DESPLIEGUE.md), su nombre, el usuario y la contraseña.
-3. El sistema muestra **10 códigos de recuperación**. **Anótelos o imprímalos** y guárdelos en un lugar seguro: sirven para entrar si olvida la contraseña, y cada uno funciona una sola vez.
+## 0. Su usuario
+
+Gerencia crea su usuario y le da una **contraseña temporal**. Entre con el perfil **CAJERO** y, la primera vez, el sistema le pide crear su propia contraseña.
 
 ## 1. Rutina diaria
 
@@ -16,11 +16,16 @@ Menú **Caja → Apertura de caja**:
 
 1. **Efectivo inicial**: el dinero con que empieza la caja.
 2. **Saldo inicial de Yape**.
-3. **Precios del día**: revise el precio de cada plato y bebida. Desmarque **Disponible hoy** si algo no se venderá.
-4. **Agregar plato a la carta**: para un plato nuevo, por ejemplo "1/2 pollo" o "pollo entero". Puede agregar todos los que quiera.
-5. Toque **Abrir caja**. Desde ese momento los mozos pueden tomar pedidos.
+3. Revise la **carta y disponibilidad**. Los precios los define **gerencia** y el cajero no puede cambiarlos. Marque como **Agotado** lo que hoy no se venderá.
+4. Toque **Abrir caja**. Desde ese momento los mozos pueden tomar pedidos.
+
+Si aparece **"Falta el precio de…"**, pida a gerencia que registre ese precio o marque el producto como agotado.
 
 > Solo hay **una caja por día**. Una jornada cerrada no se vuelve a abrir.
+
+### Carta del día (agotados)
+
+Menú **Caja → Carta del día**: si algo se termina durante el día, por ejemplo el pollo entero, desmarque **Disponible** y quedará como **Agotado**. Los mozos dejan de verlo al instante. Vuelva a marcarlo si se repone.
 
 ### 1.2 Resumen del día
 
@@ -105,34 +110,15 @@ Al cerrar se abre **"Compartir cierre por WhatsApp"** con el reporte ya escrito.
 - **Copiar texto** sirve para pegarlo donde quiera.
 - Después confirme **"Sí, ya lo envié"**. Queda registrado cuántas veces se compartió.
 
-En **Historial de cierres** puede volver a ver cualquier cierre, **Imprimir** o **Compartir** de nuevo. Un cierre **no se puede modificar**.
+Mientras no se abra la caja del día siguiente, puede volver a ver ese cierre desde **Resumen → Ver y compartir el cierre de hoy**, **Imprimirlo** o **Compartirlo** de nuevo. El historial de días anteriores lo revisa **gerencia**. Un cierre **no se puede modificar**.
 
-## 2. Administración
+## 2. Mi cuenta
 
-- **Carta y precios.**
-  - Agregar platos y categorías, cambiar precios y marcar productos como disponibles o no.
-  - Cada cambio de precio queda en su **historial**. Si cambia un precio con la caja abierta, solo afecta a los pedidos nuevos.
-  - Activar o desactivar **medios de pago**, o agregar otros. Efectivo siempre está activo.
-- **Usuarios.**
-  - Crear mozos, horneros y cajeros con una **contraseña temporal**; la persona la cambia en su primer ingreso.
-  - **Editar** nombre o perfil.
-  - **Clave**: restablece la contraseña de alguien que la olvidó.
-  - **Desactivar** a quien ya no trabaja. Los usuarios no se borran, para conservar el historial.
-- **Auditoría.** Registro de todo lo importante:
-  - ingresos al sistema e intentos fallidos;
-  - aperturas, cierres y movimientos;
-  - anulaciones y cambios de precios;
-  - usuarios y contraseñas.
-- **Mi cuenta.** Cambiar su contraseña y ver cuántos **códigos de recuperación** le quedan. Puede generar códigos nuevos con su contraseña; los anteriores dejan de servir.
+En **Cuenta → Mi cuenta** puede cambiar su contraseña.
 
 ## 3. Si olvida su contraseña
 
-En la pantalla de ingreso: **CAJERO → ¿Olvidó su contraseña?**. Escriba su usuario, uno de sus **códigos de recuperación** y la nueva contraseña.
-
-Si ya no tiene códigos, hay dos caminos:
-
-- otro usuario cajero puede restablecer su contraseña en **Usuarios**;
-- si no hay otro cajero, siga el procedimiento de MANTENIMIENTO.md.
+Pida a **gerencia** que la restablezca en **Usuarios → Clave**. Recibirá una contraseña temporal para entrar y crear una nueva.
 
 ## 4. Seguridad
 

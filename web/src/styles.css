@@ -264,6 +264,7 @@ body:has(.bottom-nav) .toasts, body:has(.action-bar) .toasts { bottom: calc(150p
 .product-btn { position: relative; min-height: 92px; padding: 12px; border-radius: 14px; border: 1.5px solid var(--beige-300); background: var(--white); text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; box-shadow: var(--shadow); user-select: none; }
 .product-btn:active { background: var(--gold-100); border-color: var(--gold-500); }
 .product-btn .pname { font-weight: 800; line-height: 1.2; }
+.product-btn .psize { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--gold-100); color: var(--wood-900); font-size: 0.8rem; font-weight: 900; white-space: nowrap; vertical-align: 1px; }
 .product-btn .price { font-weight: 800; color: var(--green-700); font-variant-numeric: tabular-nums; }
 .product-btn .badge { position: absolute; top: -8px; right: -8px; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px; background: var(--gold-500); color: var(--wood-900); font-weight: 900; display: grid; place-items: center; box-shadow: var(--shadow); }
 .lines { display: flex; flex-direction: column; gap: 8px; }

@@ -1,4 +1,8 @@
-/** Datos iniciales: carta del documento + pedido del cliente (1/2 pollo y pollo entero) y medios de pago. */
+// Bebidas de la carta: cada una en vaso, 1 litro y 1 litro y medio (pedido del cliente).
+export const DRINKS = ['Chicha de morada', 'Limonada frozen', 'Limonada de hierba luisa', 'Maracuyá', 'Aguaymanto'];
+export const DRINK_SIZES = ['Vaso', '1 L', '1.5 L'];
+
+/** Datos iniciales: carta del documento + pedido del cliente (1/2 pollo, pollo entero y tamaños de bebida) y medios de pago. */
 export async function seed(db) {
   const cats = await db.query('SELECT count(*)::int AS n FROM categories');
   if (cats.rows[0].n === 0) {
@@ -13,11 +17,9 @@ export async function seed(db) {
         [pollos, '1/4 de pollo a la brasa', 1250, 10],
         [pollos, '1/2 pollo a la brasa', null, 20],
         [pollos, 'Pollo entero a la brasa', null, 30],
-        [bebidas, 'Chicha de morada', null, 10],
-        [bebidas, 'Limonada frozen', null, 20],
-        [bebidas, 'Limonada de hierba luisa', null, 30],
-        [bebidas, 'Maracuyá', null, 40],
-        [bebidas, 'Aguaymanto', null, 50],
+        ...DRINKS.flatMap((drink, i) => DRINK_SIZES.map((size, j) => (
+          [bebidas, `${drink} · ${size}`, null, (i * DRINK_SIZES.length + j + 1) * 10]
+        ))),
       ];
       for (const [categoryId, name, price, order] of products) {
         await q.query(

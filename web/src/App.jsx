@@ -6,6 +6,7 @@ import { Login, Setup, ForcedPasswordChange } from './Login.jsx';
 import MozoApp from './Mozo.jsx';
 import HorneroApp from './Kitchen.jsx';
 import CajeroApp from './Cajero.jsx';
+import GerenciaApp from './Gerencia.jsx';
 
 export default function App() {
   const [boot, setBoot] = useState({ loading: true });
@@ -19,7 +20,7 @@ export default function App() {
         const me = await api.get('/me');
         setBoot({ user: me.user, businessName: me.businessName, mesas: me.mesas });
       } catch (e) {
-        if (e.status === 401) setBoot({ user: null, businessName: st.businessName, mesas: st.mesas });
+        if (e.status === 401) setBoot({ user: null, businessName: st.businessName, mesas: st.mesas, needsGerencia: st.needsGerencia });
         else throw e;
       }
     } catch (e) {
@@ -73,11 +74,17 @@ export default function App() {
   if (boot.needsSetup) {
     return <Setup businessName={boot.businessName} onDone={load} />;
   }
+  // Sistema instalado antes de existir gerencia: el personal ingresa normal y se ofrece crearla.
+  if (boot.creatingGerencia && !boot.user) {
+    return <Setup businessName={boot.businessName} onDone={load} onCancel={() => setBoot((b) => ({ ...b, creatingGerencia: false }))} />;
+  }
   if (!boot.user) {
     return (
       <Login
         businessName={boot.businessName}
         expired={boot.expired}
+        needsGerencia={boot.needsGerencia}
+        onCreateGerencia={() => setBoot((b) => ({ ...b, creatingGerencia: true }))}
         onLogin={(user) => setBoot((b) => ({ ...b, user, expired: false }))}
       />
     );
@@ -90,7 +97,7 @@ export default function App() {
     );
   }
 
-  const Screen = { MOZO: MozoApp, HORNERO: HorneroApp, CAJERO: CajeroApp }[boot.user.role];
+  const Screen = { MOZO: MozoApp, HORNERO: HorneroApp, CAJERO: CajeroApp, GERENCIA: GerenciaApp }[boot.user.role];
   return (
     <SessionContext.Provider value={session}>
       <LiveProvider key={boot.user.id}>

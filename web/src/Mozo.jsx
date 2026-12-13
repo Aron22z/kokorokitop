@@ -410,7 +410,7 @@ function OrderEditor({ id, catalog, onClose }) {
 
         {tab === 'carta' && (
           <>
-            {!products.length && <Empty title="No hay productos disponibles">El cajero debe registrar los precios del día.</Empty>}
+            {!products.length && <Empty title="No hay productos disponibles">Gerencia debe registrar los precios en la carta.</Empty>}
             <div className="cat-chips" role="group" aria-label="Categorías">
               <button type="button" aria-pressed={cat === 'all'} onClick={() => setCat('all')}>Todo</button>
               {categories.map((c) => (
@@ -420,10 +420,12 @@ function OrderEditor({ id, catalog, onClose }) {
             <div className="products">
               {visibleProducts.map((p) => {
                 const q = qtyOf(p.id);
+                // "Chicha de morada · 1 L" → nombre y tamaño por separado, para leerlo de un vistazo.
+                const [base, size] = p.name.split(' · ');
                 return (
                   <button key={p.id} type="button" className="product-btn" onClick={() => add(p)} disabled={!editable}
                     aria-label={`Agregar ${p.name}, ${money(p.priceCents)}${q ? `, ${q} en el pedido` : ''}`}>
-                    <span className="pname">{p.name}</span>
+                    <span className="pname">{base}{size && <span className="psize">{size}</span>}</span>
                     <span className="price">{money(p.priceCents)}</span>
                     {q > 0 && <span className="badge">{q}</span>}
                   </button>

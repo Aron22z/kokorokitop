@@ -9,7 +9,6 @@ import {
 } from './format.js';
 import { useCaja, RequireCaja, PageHead, go } from './CajeroShared.jsx';
 import { PaymentLines, PayModal, checkLines, newLine } from './CajeroCobros.jsx';
-import { ProductModal } from './CajeroAdmin.jsx';
 
 const validMoney = (v, { allowZero = true } = {}) => v != null && !Number.isNaN(v) && (allowZero ? v >= 0 : v > 0);
 
@@ -21,22 +20,10 @@ export function AperturaPage() {
   const toast = useToast();
   const [cash, setCash] = useState(null);
   const [yape, setYape] = useState(null);
-  const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [adding, setAdding] = useState(false);
 
-  useEffect(() => {
-    if (!catalog.data) return;
-    setRows((prev) => {
-      const old = new Map((prev || []).map((r) => [r.productId, r]));
-      return catalog.data.products.map((p) => old.get(p.id) || {
-        productId: p.id, name: p.name, category: p.categoryName, active: p.active, price: p.priceCents,
-      });
-    });
-  }, [catalog.data]);
-
-  if (!caja.data || !rows) return <Loading />;
+  if (!caja.data || !catalog.data) return <Loading />;
   const session = caja.data.session;
 
   if (session) {
@@ -51,7 +38,7 @@ export function AperturaPage() {
           <div className="kpi wood"><div className="label">Yape inicial</div><div className="value">{money(session.yapeInitialCents)}</div></div>
         </div>
         <div className="panel">
-          <div className="panel-head"><h2>Precios registrados en la apertura</h2><button type="button" className="btn btn-ghost btn-sm" onClick={() => go('carta')}>Cambiar precios</button></div>
+          <div className="panel-head"><h2>Precios al abrir la caja</h2><span className="muted small">Los define gerencia</span></div>
           <table className="table">
             <thead><tr><th>Producto</th><th>Categoría</th><th className="r">Precio</th></tr></thead>
             <tbody>
@@ -76,21 +63,18 @@ export function AperturaPage() {
     );
   }
 
-  const update = (pid, patch) => setRows((rs) => rs.map((r) => (r.productId === pid ? { ...r, ...patch } : r)));
-  const missing = rows.filter((r) => r.active && !validMoney(r.price, { allowZero: false }));
+  const missing = catalog.data.products.filter((p) => p.active && p.priceCents == null);
 
   const submit = async () => {
     setError(null);
     if (!validMoney(cash)) return setError('Ingrese el efectivo inicial (puede ser 0.00)');
     if (!validMoney(yape)) return setError('Ingrese el saldo inicial de Yape (puede ser 0.00)');
-    if (missing.length) return setError(`Falta el precio de: ${missing.map((r) => r.name).join(', ')}`);
+    if (missing.length) {
+      return setError(`Falta el precio de: ${missing.map((p) => p.name).join(', ')}. Pida a gerencia que lo registre, o márquelo como agotado.`);
+    }
     setBusy(true);
     try {
-      await api.post('/caja/open', {
-        cashInitialCents: cash,
-        yapeInitialCents: yape,
-        prices: rows.map((r) => ({ productId: r.productId, active: r.active, priceCents: validMoney(r.price, { allowZero: false }) ? r.price : null })),
-      });
+      await api.post('/caja/open', { cashInitialCents: cash, yapeInitialCents: yape });
       toast('Caja abierta. Los mozos ya pueden registrar pedidos.');
       await caja.reload();
       go('resumen');
@@ -101,10 +85,9 @@ export function AperturaPage() {
     return null;
   };
 
-  let lastCat = null;
   return (
     <>
-      <PageHead title="Apertura de caja" sub={`Jornada del ${fmtDate(caja.data.today)}. Registre el dinero inicial y los precios del día.`} />
+      <PageHead title="Apertura de caja" sub={`Jornada del ${fmtDate(caja.data.today)}. Registre el dinero con el que empieza el día.`} />
       <div className="grid-2">
         <div className="panel panel-pad stack">
           <h2>Dinero inicial</h2>
@@ -115,41 +98,85 @@ export function AperturaPage() {
         <div className="panel panel-pad stack">
           <h2>Antes de abrir</h2>
           <ul className="small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
-            <li>Marque como <b>no disponible</b> lo que hoy no se venderá.</li>
-            <li>Cada producto disponible necesita su precio del día.</li>
-            <li>Si cambia un precio durante el día, los pedidos anteriores conservan su precio.</li>
+            <li>Los precios los define <b>gerencia</b>; la caja abre con esos precios.</li>
+            <li>Marque como <b>agotado</b> lo que hoy no se venderá.</li>
+            <li>Si un producto no tiene precio, pida a gerencia que lo registre o márquelo como agotado.</li>
           </ul>
-          <div><button type="button" className="btn btn-ghost" onClick={() => setAdding(true)}><Icon name="plus" /> Agregar plato a la carta</button></div>
         </div>
       </div>
-      <div className="panel">
-        <div className="panel-head"><h2>Precios del día</h2>{missing.length > 0 && <span className="chip danger">{plural(missing.length, 'precio pendiente', 'precios pendientes')}</span>}</div>
-        <div className="table-wrap">
-          <table className="table">
-            <thead><tr><th>Producto</th><th>Disponible hoy</th><th style={{ width: 200 }}>Precio</th></tr></thead>
-            <tbody>
-              {rows.map((r) => {
-                const header = r.category !== lastCat;
-                lastCat = r.category;
-                return [
-                  header && <tr key={`c${r.category}`}><td colSpan={3} className="group-label" style={{ background: 'var(--beige-100)' }}>{r.category}</td></tr>,
-                  <tr key={r.productId} style={!r.active ? { opacity: 0.55 } : undefined}>
-                    <td className="strong">{r.name}</td>
-                    <td><label className="check"><input type="checkbox" checked={r.active} onChange={(e) => update(r.productId, { active: e.target.checked })} /> {r.active ? 'Sí' : 'No'}</label></td>
-                    <td><MoneyInput value={r.price} onChange={(v) => update(r.productId, { price: v })} ariaLabel={`Precio de ${r.name}`} disabled={!r.active} /></td>
-                  </tr>,
-                ];
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <CartaDelDia />
       <ErrorBox error={error} />
       <div className="form-actions">
         <button type="button" className="btn btn-gold btn-lg" onClick={submit} disabled={busy}><Icon name="unlock" /> {busy ? 'Abriendo…' : 'Abrir caja'}</button>
       </div>
-      {adding && <ProductModal onClose={() => setAdding(false)} categories={catalog.data.categories} />}
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// CARTA DEL DÍA — el cajero ve los precios de gerencia y marca lo agotado
+// ---------------------------------------------------------------------------
+export function CartaDelDiaPage() {
+  return (
+    <>
+      <PageHead title="Carta del día" sub="Marque como agotado lo que se terminó; los mozos dejan de verlo al instante. Los precios los cambia gerencia." />
+      <CartaDelDia />
+    </>
+  );
+}
+
+function CartaDelDia() {
+  const { catalog } = useCaja();
+  const toast = useToast();
+  const [saving, setSaving] = useState(null);
+  if (!catalog.data) return catalog.error ? <ErrorBox error={catalog.error} onRetry={catalog.reload} /> : <Loading />;
+  const { categories, products } = catalog.data;
+  const missing = products.filter((p) => p.active && p.priceCents == null).length;
+
+  const toggle = async (p) => {
+    setSaving(p.id);
+    try {
+      await api.patch(`/products/${p.id}`, { active: !p.active });
+      toast(`${p.name}: ${p.active ? 'agotado' : 'disponible'}`);
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+    setSaving(null);
+  };
+
+  return (
+    <div className="panel">
+      <div className="panel-head">
+        <h2>Carta y disponibilidad</h2>
+        {missing > 0 && <span className="chip danger">{plural(missing, 'producto sin precio', 'productos sin precio')}</span>}
+      </div>
+      <div className="table-wrap">
+        <table className="table">
+          <thead><tr><th>Producto</th><th className="r">Precio</th><th>Hoy</th></tr></thead>
+          <tbody>
+            {categories.map((c) => {
+              const list = products.filter((p) => p.categoryId === c.id);
+              if (!list.length) return null;
+              return [
+                <tr key={`c${c.id}`}><td colSpan={3} className="group-label" style={{ background: 'var(--beige-100)' }}>{c.name}</td></tr>,
+                ...list.map((p) => (
+                  <tr key={p.id} style={!p.active ? { opacity: 0.55 } : undefined}>
+                    <td className="strong">{p.name}</td>
+                    <td className="r strong">{p.priceCents != null ? money(p.priceCents) : <span className="chip danger">Sin precio</span>}</td>
+                    <td>
+                      <label className="check">
+                        <input type="checkbox" checked={p.active} disabled={saving === p.id} onChange={() => toggle(p)} aria-label={`${p.name}: disponible hoy`} />
+                        {p.active ? 'Disponible' : 'Agotado'}
+                      </label>
+                    </td>
+                  </tr>
+                )),
+              ];
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 

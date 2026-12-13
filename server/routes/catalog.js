@@ -1,6 +1,6 @@
 import express from 'express';
 import { requireAuth } from '../auth.js';
-import { badRequest, notFound, cleanText, assertCents, assertInt } from '../util.js';
+import { badRequest, forbidden, notFound, cleanText, assertCents, assertInt } from '../util.js';
 import { audit } from '../audit.js';
 import { getOpenSession } from '../services/orders.js';
 
@@ -42,17 +42,21 @@ async function findOrCreateCategory(q, { categoryId, categoryName }) {
   return (await q.query('INSERT INTO categories (name, sort_order) VALUES ($1, $2) RETURNING *', [name, max + 10])).rows[0];
 }
 
-/** Carta: todos la consultan; solo el CAJERO agrega platos (sin límite) y cambia precios. */
+/**
+ * Carta: todos la consultan; solo GERENCIA agrega platos (sin límite), cambia precios y medios de pago.
+ * El CAJERO solo marca un producto como agotado o disponible.
+ */
 export function catalogRoutes(ctx) {
   const r = express.Router();
   const { db } = ctx;
-  const cajero = requireAuth(['CAJERO']);
+  const gerencia = requireAuth(['GERENCIA']);
+  const gerenciaOrCajero = requireAuth(['GERENCIA', 'CAJERO']);
 
   r.get('/catalog', requireAuth(), async (_req, res) => {
     res.json(await loadCatalog(db));
   });
 
-  r.post('/categories', cajero, async (req, res) => {
+  r.post('/categories', gerencia, async (req, res) => {
     const now = ctx.now();
     const cat = await db.tx(async (q) => {
       const c = await findOrCreateCategory(q, { categoryName: req.body?.name });
@@ -63,7 +67,7 @@ export function catalogRoutes(ctx) {
     res.status(201).json({ category: { id: cat.id, name: cat.name, sortOrder: cat.sort_order } });
   });
 
-  r.post('/products', cajero, async (req, res) => {
+  r.post('/products', gerencia, async (req, res) => {
     const name = cleanText(req.body?.name, 'El nombre del plato', { required: true, max: 60 });
     const price = req.body?.priceCents == null ? null : assertCents(req.body.priceCents, 'El precio');
     const now = ctx.now();
@@ -90,9 +94,12 @@ export function catalogRoutes(ctx) {
     res.status(201).json({ product: serializeProduct(product) });
   });
 
-  r.patch('/products/:id', cajero, async (req, res) => {
+  r.patch('/products/:id', gerenciaOrCajero, async (req, res) => {
     const id = assertInt(Number(req.params.id), 'id', 1, 2 ** 31 - 1);
     const body = req.body ?? {};
+    if (req.user.role === 'CAJERO' && Object.keys(body).some((k) => k !== 'active')) {
+      throw forbidden('Solo gerencia cambia precios y datos de la carta. El cajero puede marcar un producto como agotado o disponible.');
+    }
     const now = ctx.now();
     const product = await db.tx(async (q) => {
       const p = (await q.query('SELECT * FROM products WHERE id = $1 FOR UPDATE', [id])).rows[0];
@@ -108,7 +115,7 @@ export function catalogRoutes(ctx) {
       }
       const session = await getOpenSession(q, { lock: 'write' });
       if (next.active && next.price == null && session) {
-        throw badRequest('Un producto activo necesita precio mientras la caja está abierta');
+        throw badRequest('Este producto no tiene precio: gerencia debe registrarlo antes de ponerlo disponible.');
       }
       const updated = (await q.query(
         `UPDATE products SET name = $2, active = $3, price_cents = $4, category_id = $5, updated_at = $6
@@ -133,7 +140,7 @@ export function catalogRoutes(ctx) {
     res.json({ product: serializeProduct(product) });
   });
 
-  r.get('/products/:id/price-history', cajero, async (req, res) => {
+  r.get('/products/:id/price-history', gerencia, async (req, res) => {
     const id = assertInt(Number(req.params.id), 'id', 1, 2 ** 31 - 1);
     const { rows } = await db.query(
       `SELECT pc.*, u.full_name AS user_name FROM price_changes pc JOIN users u ON u.id = pc.user_id
@@ -148,7 +155,7 @@ export function catalogRoutes(ctx) {
     });
   });
 
-  r.get('/price-changes', cajero, async (req, res) => {
+  r.get('/price-changes', gerencia, async (req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
     const { rows } = await db.query(
       `SELECT pc.*, u.full_name AS user_name FROM price_changes pc JOIN users u ON u.id = pc.user_id
@@ -163,7 +170,7 @@ export function catalogRoutes(ctx) {
     });
   });
 
-  r.post('/payment-methods', cajero, async (req, res) => {
+  r.post('/payment-methods', gerencia, async (req, res) => {
     const name = cleanText(req.body?.name, 'El nombre del medio de pago', { required: true, max: 30 });
     const now = ctx.now();
     const m = await db.tx(async (q) => {
@@ -179,7 +186,7 @@ export function catalogRoutes(ctx) {
     res.status(201).json({ method: { id: m.id, name: m.name, kind: m.kind, active: m.active } });
   });
 
-  r.patch('/payment-methods/:id', cajero, async (req, res) => {
+  r.patch('/payment-methods/:id', gerencia, async (req, res) => {
     const id = assertInt(Number(req.params.id), 'id', 1, 2 ** 31 - 1);
     if (typeof req.body?.active !== 'boolean') throw badRequest('Indique si el medio queda activo');
     const now = ctx.now();

@@ -6,9 +6,9 @@ import { money, fmtDate, fmtTime, fmtDateLong, limaToday, plural, KIND_LABEL } f
 import { KitchenBoard } from './Kitchen.jsx';
 import { CajaContext, useCaja, useHashRoute, go, PageHead } from './CajeroShared.jsx';
 import { PayModal, CobrarPage, PedidosPage } from './CajeroCobros.jsx';
-import { AperturaPage, MovimientosPage, CierrePage, TalonariosPage } from './CajeroCaja.jsx';
-import { HistorialPage, SessionReportPage } from './CajeroReportes.jsx';
-import { CartaPage, UsuariosPage, AuditoriaPage, CuentaPage } from './CajeroAdmin.jsx';
+import { AperturaPage, MovimientosPage, CierrePage, TalonariosPage, CartaDelDiaPage } from './CajeroCaja.jsx';
+import { SessionReportPage } from './CajeroReportes.jsx';
+import { CuentaPage } from './CajeroAdmin.jsx';
 
 const NAV = [
   { group: 'Operación', items: [
@@ -21,13 +21,10 @@ const NAV = [
   ] },
   { group: 'Caja', items: [
     ['apertura', 'Apertura de caja', 'unlock'],
+    ['carta', 'Carta del día', 'book'],
     ['cierre', 'Cierre de caja', 'lock'],
-    ['historial', 'Historial de cierres', 'chart'],
   ] },
-  { group: 'Administración', items: [
-    ['carta', 'Carta y precios', 'book'],
-    ['usuarios', 'Usuarios', 'users'],
-    ['auditoria', 'Auditoría', 'shield'],
+  { group: 'Cuenta', items: [
     ['cuenta', 'Mi cuenta', 'user'],
   ] },
 ];
@@ -54,10 +51,9 @@ export default function CajeroApp() {
     movimientos: <MovimientosPage />,
     apertura: <AperturaPage />,
     cierre: <CierrePage />,
-    historial: route.param ? <SessionReportPage id={Number(route.param)} /> : <HistorialPage />,
-    carta: <CartaPage />,
-    usuarios: <UsuariosPage />,
-    auditoria: <AuditoriaPage />,
+    // El cajero solo ve el reporte de la caja del día (en vivo o recién cerrada); el historial es de gerencia.
+    historial: route.param ? <SessionReportPage id={Number(route.param)} /> : <ResumenPage />,
+    carta: <CartaDelDiaPage />,
     cuenta: <CuentaPage />,
   };
 
@@ -129,13 +125,15 @@ function ResumenPage() {
           {caja.data.todayStatus === 'CERRADA' ? (
             <>
               <h2>La caja de hoy ya fue cerrada</h2>
-              <p className="muted">Una jornada cerrada no se vuelve a abrir. Puede revisar y compartir el reporte desde el historial.</p>
-              <div><button type="button" className="btn btn-primary" onClick={() => go('historial')}><Icon name="chart" /> Ver historial de cierres</button></div>
+              <p className="muted">Una jornada cerrada no se vuelve a abrir. Puede revisar y compartir el reporte del cierre; el historial completo lo revisa gerencia.</p>
+              {caja.data.todaySessionId && (
+                <div><button type="button" className="btn btn-primary" onClick={() => go('historial', caja.data.todaySessionId)}><Icon name="chart" /> Ver y compartir el cierre de hoy</button></div>
+              )}
             </>
           ) : (
             <>
               <h2>La caja aún no está abierta</h2>
-              <p className="muted">Registre el efectivo inicial, el saldo de Yape y los precios del día para que los mozos puedan tomar pedidos.</p>
+              <p className="muted">Registre el efectivo inicial y el saldo de Yape para que los mozos puedan tomar pedidos. Los precios ya los definió gerencia.</p>
               <div><button type="button" className="btn btn-gold btn-lg" onClick={() => go('apertura')}><Icon name="unlock" /> Abrir caja</button></div>
             </>
           )}

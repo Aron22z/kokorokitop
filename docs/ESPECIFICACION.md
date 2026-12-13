@@ -246,3 +246,11 @@ usuarios, productos y precios, manuales de mozo, hornero y cajero,
 instrucciones de mantenimiento y respaldo. Antes de desarrollar, presentar
 tecnologías y costos de alojamiento. Priorizar simplicidad, confiabilidad,
 rapidez y facilidad de uso.
+
+## Cambios pedidos por el cliente (12/12/2026)
+
+1. Nuevo perfil **GERENCIA**; en total hay 4 perfiles: mozo, cajero, hornero y gerencia.
+2. Bebidas en **vaso**, **1 litro** y **1 litro y medio**.
+3. El cajero **no cambia precios**: eso es de gerencia.
+4. El cajero solo ve lo de caja: apertura, cobros, movimientos, talonarios, cierre y cuadre.
+5. Pasan a gerencia el historial de cierres y cuadres, la carta de precios, la auditoría y la recuperación de cuenta.

@@ -5,7 +5,8 @@ import { Brand, ErrorBox, Field, Icon, Notice, PasswordFields, checkNewPassword,
 const ROLES = [
   { role: 'MOZO', title: 'MOZO', sub: 'Toma pedidos desde el celular', icon: 'list' },
   { role: 'HORNERO', title: 'HORNERO', sub: 'Pantalla de cocina', icon: 'fire' },
-  { role: 'CAJERO', title: 'CAJERO', sub: 'Caja, cobros, reportes y usuarios', icon: 'cash' },
+  { role: 'CAJERO', title: 'CAJERO', sub: 'Apertura, cobros y cierre de caja', icon: 'cash' },
+  { role: 'GERENCIA', title: 'GERENCIA', sub: 'Carta y precios, usuarios, historial y auditoría', icon: 'chart' },
 ];
 
 function Shell({ businessName, children }) {
@@ -19,7 +20,7 @@ function Shell({ businessName, children }) {
   );
 }
 
-export function Login({ businessName, expired, onLogin }) {
+export function Login({ businessName, expired, needsGerencia, onCreateGerencia, onLogin }) {
   const [role, setRole] = useState(() => localStorage.getItem('kk_role') || null);
   const [mode, setMode] = useState('login');
   const [form, setForm] = useState({ username: '', password: '' });
@@ -51,6 +52,16 @@ export function Login({ businessName, expired, onLogin }) {
             <span>{r.title}<small>{r.sub}</small></span>
           </button>
         ))}
+        {needsGerencia && (
+          <div style={{ marginTop: 12 }}>
+            <Notice type="info" title="Falta la cuenta de gerencia">
+              Créela con la clave de instalación para administrar la carta, los precios y los usuarios.
+              <div style={{ marginTop: 8 }}>
+                <button type="button" className="btn btn-gold btn-sm" onClick={onCreateGerencia}>Crear cuenta de gerencia</button>
+              </div>
+            </Notice>
+          </div>
+        )}
         <p className="login-foot">Sistema de pedidos, cocina y caja</p>
       </Shell>
     );
@@ -86,12 +97,12 @@ export function Login({ businessName, expired, onLogin }) {
           <button type="button" className="btn-link" onClick={() => { setRole(null); setError(null); }}>
             Cambiar de perfil
           </button>
-          {role === 'CAJERO' && (
+          {role === 'GERENCIA' && (
             <button type="button" className="btn-link" onClick={() => setMode('recover')}>¿Olvidó su contraseña?</button>
           )}
         </div>
       </form>
-      {role !== 'CAJERO' && <p className="login-foot">¿Olvidó su contraseña? Pida al cajero que la restablezca.</p>}
+      {role !== 'GERENCIA' && <p className="login-foot">¿Olvidó su contraseña? Pida a gerencia que la restablezca.</p>}
     </Shell>
   );
 }
@@ -121,11 +132,11 @@ function Recover({ onBack }) {
   };
   return (
     <form className="stack" onSubmit={submit}>
-      <h2>Recuperar acceso del cajero</h2>
+      <h2>Recuperar acceso de gerencia</h2>
       <p className="small" style={{ color: 'var(--beige-300)' }}>
         Use uno de los códigos de recuperación que guardó al instalar el sistema. Cada código sirve una sola vez.
       </p>
-      <Field label="Usuario del cajero">
+      <Field label="Usuario de gerencia">
         <input className="input" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} required />
       </Field>
       <Field label="Código de recuperación">
@@ -153,7 +164,7 @@ export function RecoveryCodes({ codes }) {
   );
 }
 
-export function Setup({ businessName, onDone }) {
+export function Setup({ businessName, onDone, onCancel }) {
   const [form, setForm] = useState({ setupKey: '', fullName: '', username: '' });
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
   const [codes, setCodes] = useState(null);
@@ -183,7 +194,7 @@ export function Setup({ businessName, onDone }) {
         <div className="stack">
           <h2>Guarde sus códigos de recuperación</h2>
           <p className="small" style={{ color: 'var(--beige-200)' }}>
-            Si olvida la contraseña del cajero, podrá entrar con uno de estos códigos (cada uno sirve una sola vez).
+            Si olvida la contraseña de gerencia, podrá entrar con uno de estos códigos (cada uno sirve una sola vez).
             Anótelos o imprímalos y guárdelos en un lugar seguro. No se volverán a mostrar.
           </p>
           <RecoveryCodes codes={codes} />
@@ -202,7 +213,10 @@ export function Setup({ businessName, onDone }) {
   return (
     <Shell businessName={businessName}>
       <form className="stack" onSubmit={submit}>
-        <h2>Instalación inicial: cree el usuario cajero</h2>
+        <h2>Instalación: cree la cuenta de gerencia</h2>
+        <p className="small" style={{ color: 'var(--beige-200)' }}>
+          Gerencia define la carta y los precios, y crea los usuarios del cajero, los mozos y el hornero.
+        </p>
         <Field label="Clave de instalación" hint="La indica quien instaló el sistema (variable SETUP_KEY).">
           <input className="input" autoComplete="off" value={form.setupKey} onChange={(e) => setForm({ ...form, setupKey: e.target.value })} required />
         </Field>
@@ -215,8 +229,9 @@ export function Setup({ businessName, onDone }) {
         <PasswordFields state={pw} setState={setPw} requireCurrent={false} />
         <ErrorBox error={error} />
         <button type="submit" className="btn btn-gold btn-lg btn-block" disabled={busy}>
-          {busy ? 'Creando…' : 'Crear cajero'}
+          {busy ? 'Creando…' : 'Crear cuenta de gerencia'}
         </button>
+        {onCancel && <button type="button" className="btn-link" onClick={onCancel}>Volver al ingreso</button>}
       </form>
     </Shell>
   );
@@ -247,7 +262,7 @@ export function ForcedPasswordChange({ onDone }) {
       <form className="stack" onSubmit={submit}>
         <h2>Hola, {user.fullName}. Cree su contraseña personal</h2>
         <p className="small" style={{ color: 'var(--beige-200)' }}>
-          Por seguridad, cambie la contraseña temporal que le dio el cajero antes de continuar.
+          Por seguridad, cambie la contraseña temporal que le dio gerencia antes de continuar.
         </p>
         <PasswordFields state={pw} setState={setPw} />
         <ErrorBox error={error} />

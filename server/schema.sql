@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   username TEXT NOT NULL UNIQUE,
   full_name TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('MOZO','HORNERO','CAJERO')),
+  role TEXT NOT NULL CHECK (role IN ('MOZO','HORNERO','CAJERO','GERENCIA')),
   password_hash TEXT NOT NULL,
   must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
   active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -18,6 +18,18 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Perfil GERENCIA (v2): las bases instaladas antes conservan la restricción vieja; se reescribe solo si falta.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'users_role_check' AND conrelid = 'users'::regclass
+       AND pg_get_constraintdef(oid) LIKE '%GERENCIA%'
+  ) THEN
+    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+    ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('MOZO','HORNERO','CAJERO','GERENCIA'));
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS sessions (
   id SERIAL PRIMARY KEY,

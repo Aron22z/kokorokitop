@@ -1,5 +1,5 @@
 import express from 'express';
-import { BUSINESS_NAME, MESAS, RECOVERY_CODES } from '../config.js';
+import { BUSINESS_NAME, MESAS, RECOVERY_CODES, ROLES } from '../config.js';
 import { HttpError, badRequest, conflict, forbidden, cleanText } from '../util.js';
 import {
   hashPassword, verifyPassword, dummyVerify, validatePassword, normalizeUsername, createSession,
@@ -21,16 +21,27 @@ async function insertRecoveryCodes(q, userId, now) {
 export function authRoutes(ctx) {
   const r = express.Router();
   const { db } = ctx;
+  const GERENCIA_COUNT = "SELECT count(*)::int AS n FROM users WHERE role = 'GERENCIA'";
+  const gerenciaCount = async (q = db) => (await q.query(GERENCIA_COUNT)).rows[0].n;
   const userCount = async () => (await db.query('SELECT count(*)::int AS n FROM users')).rows[0].n;
 
-  // ---------- Instalación inicial: primera cuenta de CAJERO ----------
+  // ---------- Instalación: cuenta de GERENCIA ----------
+  // Sirve para la primera instalación y para sistemas instalados antes de existir gerencia
+  // (tienen cajero y datos, pero ninguna cuenta de GERENCIA). Una sola vez, con la clave de instalación.
+  // needsSetup: sistema vacío (se muestra la instalación). needsGerencia: ya hay personal que sigue
+  // ingresando con normalidad, y el ingreso ofrece crear la cuenta de gerencia.
   r.get('/setup/status', async (_req, res) => {
-    res.json({ needsSetup: (await userCount()) === 0, businessName: BUSINESS_NAME, mesas: MESAS });
+    res.json({
+      needsSetup: (await userCount()) === 0,
+      needsGerencia: (await gerenciaCount()) === 0,
+      businessName: BUSINESS_NAME,
+      mesas: MESAS,
+    });
   });
 
   r.post('/setup', async (req, res) => {
     if (!ctx.limiter.check(`setup:${req.ip}`)) throw tooMany();
-    if ((await userCount()) > 0) throw conflict('El sistema ya fue configurado');
+    if ((await gerenciaCount()) > 0) throw conflict('El sistema ya fue configurado');
     const { setupKey } = req.body ?? {};
     if (!ctx.setupKey || typeof setupKey !== 'string' || !safeEqual(setupKey.trim(), ctx.setupKey)) {
       throw forbidden('Clave de instalación incorrecta');
@@ -42,11 +53,13 @@ export function authRoutes(ctx) {
     const now = ctx.now();
 
     const { user, codes, token } = await db.tx(async (q) => {
-      // La clave primaria de app_meta impide dos instalaciones simultáneas.
-      await q.query("INSERT INTO app_meta (key, value) VALUES ('setup_done', $1)", [now.toISOString()]);
+      // Una instalación a la vez: se bloquea y se vuelve a contar dentro de la transacción.
+      await q.query('SELECT pg_advisory_xact_lock(4207001)');
+      if ((await gerenciaCount(q)) > 0) throw conflict('El sistema ya fue configurado');
+      await q.query("INSERT INTO app_meta (key, value) VALUES ('setup_done', $1) ON CONFLICT (key) DO NOTHING", [now.toISOString()]);
       const u = (await q.query(
         `INSERT INTO users (username, full_name, role, password_hash, created_at, updated_at)
-         VALUES ($1, $2, 'CAJERO', $3, $4, $4) RETURNING *`,
+         VALUES ($1, $2, 'GERENCIA', $3, $4, $4) RETURNING *`,
         [username, fullName, hash, now],
       )).rows[0];
       const c = await insertRecoveryCodes(q, u.id, now);
@@ -61,7 +74,7 @@ export function authRoutes(ctx) {
   // ---------- Ingreso ----------
   r.post('/auth/login', async (req, res) => {
     const { role, password } = req.body ?? {};
-    if (!['MOZO', 'HORNERO', 'CAJERO'].includes(role)) throw badRequest('Seleccione un perfil');
+    if (!ROLES.includes(role)) throw badRequest('Seleccione un perfil');
     const username = String(req.body?.username ?? '').trim().toLowerCase();
     if (!username || typeof password !== 'string') throw badRequest('Ingrese usuario y contraseña');
     const key = `login:${req.ip}:${username}`;
@@ -77,7 +90,7 @@ export function authRoutes(ctx) {
       await audit(db, { userId: user.id, action: 'LOGIN_FAILED', entity: 'user', entityId: user.id, ip: req.ip, at: now });
       throw new HttpError(401, 'Usuario o contraseña incorrectos', 'BAD_CREDENTIALS');
     }
-    if (!user.active) throw forbidden('Usuario desactivado. Consulte al cajero.', 'INACTIVE');
+    if (!user.active) throw forbidden('Usuario desactivado. Consulte a gerencia.', 'INACTIVE');
     if (user.role !== role) {
       throw forbidden(`Este usuario no tiene el perfil de ${role}. Su perfil es ${user.role}.`, 'WRONG_ROLE');
     }
@@ -118,13 +131,13 @@ export function authRoutes(ctx) {
     res.json({ ok: true, user: { ...req.user, mustChangePassword: false } });
   });
 
-  // ---------- Recuperación de la contraseña del CAJERO con código de un solo uso ----------
+  // ---------- Recuperación de la contraseña de GERENCIA con código de un solo uso ----------
   r.post('/auth/recover', async (req, res) => {
     if (!ctx.limiter.check(`recover:${req.ip}`)) throw tooMany();
     const username = String(req.body?.username ?? '').trim().toLowerCase();
     const { code, newPassword } = req.body ?? {};
     const invalid = badRequest('Usuario o código de recuperación incorrectos');
-    const user = (await db.query("SELECT * FROM users WHERE username = $1 AND role = 'CAJERO' AND active", [username])).rows[0];
+    const user = (await db.query("SELECT * FROM users WHERE username = $1 AND role = 'GERENCIA' AND active", [username])).rows[0];
     // Sin pistas: mismo mensaje y mismo trabajo (scrypt) exista o no el usuario o el código.
     const usable = user && typeof code === 'string'
       ? (await db.query(
@@ -163,7 +176,7 @@ export function authRoutes(ctx) {
     res.json({ ok: true, remaining });
   });
 
-  r.get('/auth/recovery-codes', requireAuth(['CAJERO']), async (req, res) => {
+  r.get('/auth/recovery-codes', requireAuth(['GERENCIA']), async (req, res) => {
     const n = (await db.query(
       'SELECT count(*)::int AS n FROM recovery_codes WHERE user_id = $1 AND used_at IS NULL AND revoked_at IS NULL',
       [req.user.id],
@@ -171,7 +184,7 @@ export function authRoutes(ctx) {
     res.json({ remaining: n });
   });
 
-  r.post('/auth/recovery-codes', requireAuth(['CAJERO']), async (req, res) => {
+  r.post('/auth/recovery-codes', requireAuth(['GERENCIA']), async (req, res) => {
     await ctx.confirmPassword(req, req.body?.password, 'La contraseña no es correcta');
     const now = ctx.now();
     const codes = await db.tx(async (q) => {

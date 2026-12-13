@@ -9,7 +9,7 @@ import { useCaja, PageHead } from './CajeroShared.jsx';
 import { RecoveryCodes } from './Login.jsx';
 
 // ---------------------------------------------------------------------------
-// CARTA Y PRECIOS — solo el cajero agrega platos (sin límite) y cambia precios.
+// CARTA Y PRECIOS — solo gerencia agrega platos (sin límite) y cambia precios.
 // ---------------------------------------------------------------------------
 export function CartaPage() {
   const toast = useToast();
@@ -40,10 +40,16 @@ export function CartaPage() {
 
   return (
     <>
-      <PageHead title="Carta y precios" sub="Agregue todos los platos que necesite. Los precios del día se confirman en la apertura de caja.">
+      <PageHead title="Carta y precios" sub="Agregue todos los platos y tamaños que necesite. El cajero abre la caja con estos precios y no puede cambiarlos.">
         <button type="button" className="btn btn-gold" onClick={() => setEdit({})}><Icon name="plus" /> Agregar plato</button>
       </PageHead>
       {open && <Notice type="info">La caja está abierta: un cambio de precio aplica solo a pedidos nuevos y queda registrado en el reporte del día.</Notice>}
+      {!open && products.some((p) => p.active && p.priceCents == null) && (
+        <Notice type="warn" title="Hay productos disponibles sin precio">
+          El cajero no podrá abrir la caja hasta que tengan precio o se marquen como no disponibles:{' '}
+          {products.filter((p) => p.active && p.priceCents == null).map((p) => p.name).join(', ')}.
+        </Notice>
+      )}
       {categories.map((c) => {
         const list = products.filter((p) => p.categoryId === c.id);
         if (!list.length) return null;
@@ -227,7 +233,7 @@ export function UsuariosPage() {
   const rows = users.data || [];
   return (
     <>
-      <PageHead title="Usuarios" sub="Cree las cuentas de mozos, horneros y cajeros. Cada persona usa su propio usuario.">
+      <PageHead title="Usuarios" sub="Cree las cuentas de mozos, horneros, cajeros y gerencia. Cada persona usa su propio usuario.">
         <button type="button" className="btn btn-gold" onClick={() => setEdit({})}><Icon name="plus" /> Nuevo usuario</button>
       </PageHead>
       <ErrorBox error={users.error} onRetry={users.reload} />
@@ -317,7 +323,7 @@ function UserModal({ user, isSelf, onClose }) {
         <Field label="Usuario" hint="De 3 a 30 caracteres: letras minúsculas, números, punto o guion."><input className="input" autoCapitalize="none" maxLength={30} value={form.username} onChange={set('username')} required /></Field>
         <Field label="Perfil">
           <select className="input" value={form.role} onChange={set('role')} disabled={isSelf}>
-            <option value="MOZO">Mozo</option><option value="HORNERO">Hornero</option><option value="CAJERO">Cajero</option>
+            <option value="MOZO">Mozo</option><option value="HORNERO">Hornero</option><option value="CAJERO">Cajero</option><option value="GERENCIA">Gerencia</option>
           </select>
         </Field>
         {!user && (
@@ -434,7 +440,8 @@ export function AuditoriaPage() {
 // ---------------------------------------------------------------------------
 export function CuentaPage() {
   const { user } = useSession();
-  const rc = useLive(() => api.get('/auth/recovery-codes'), [], []);
+  const isGerencia = user.role === 'GERENCIA';
+  const rc = useLive(() => (isGerencia ? api.get('/auth/recovery-codes') : Promise.resolve(null)), [], [isGerencia]);
   const [pwd, setPwd] = useState(false);
   const [regen, setRegen] = useState(false);
   const [password, setPassword] = useState('');
@@ -462,6 +469,13 @@ export function CuentaPage() {
           <p className="muted">Cámbiela si cree que alguien más la conoce. Se cerrarán sus sesiones en otros equipos.</p>
           <div><button type="button" className="btn btn-primary" onClick={() => setPwd(true)}><Icon name="key" /> Cambiar mi contraseña</button></div>
         </div>
+        {!isGerencia && (
+          <div className="panel panel-pad stack">
+            <h2>¿Olvidó su contraseña?</h2>
+            <p className="muted">Pida a gerencia que la restablezca. Recibirá una contraseña temporal para entrar y crear una nueva.</p>
+          </div>
+        )}
+        {isGerencia && (
         <div className="panel panel-pad stack">
           <h2>Códigos de recuperación</h2>
           <p className="muted">Le permiten entrar si olvida su contraseña. Cada código sirve una vez.</p>
@@ -486,6 +500,7 @@ export function CuentaPage() {
             <div><button type="button" className="btn btn-ghost" onClick={() => setRegen(true)}>Generar códigos nuevos</button></div>
           )}
         </div>
+        )}
       </div>
       {pwd && <ChangePasswordModal onClose={() => setPwd(false)} />}
     </>

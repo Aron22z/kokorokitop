@@ -76,25 +76,54 @@ export async function login(srv, role, username, password) {
   return c;
 }
 
-/** Instala el sistema y deja creados un cajero, dos mozos y un hornero listos para usar. */
+/**
+ * Instala el sistema (la instalación crea la cuenta de GERENCIA) y gerencia deja creados
+ * un cajero, dos mozos y un hornero listos para usar.
+ */
 export async function bootstrapStaff(srv) {
-  const cajero = srv.client();
-  const s = await cajero.post('/api/setup', {
-    setupKey: SETUP_KEY, fullName: 'Ana Caja', username: 'ana', password: 'cajera123',
+  const gerencia = srv.client();
+  const s = await gerencia.post('/api/setup', {
+    setupKey: SETUP_KEY, fullName: 'Gina Gerente', username: 'gina', password: 'gerencia123',
   });
   if (s.status !== 201) throw new Error(`setup → ${s.status} ${JSON.stringify(s.data)}`);
-  const staff = { cajero, recoveryCodes: s.data.recoveryCodes };
-  for (const [username, role, fullName] of [
+  const staff = { gerencia, recoveryCodes: s.data.recoveryCodes };
+  for (const [username, role, fullName, key, password] of [
+    ['ana', 'CAJERO', 'Ana Caja', 'cajero', 'cajera123'],
     ['luis', 'MOZO', 'Luis Mozo'],
     ['rosa', 'MOZO', 'Rosa Moza'],
     ['pedro', 'HORNERO', 'Pedro Horno'],
   ]) {
-    const r = await cajero.post('/api/users', { username, role, fullName, password: 'temp123' });
+    const r = await gerencia.post('/api/users', { username, role, fullName, password: 'temp123' });
     if (r.status !== 201) throw new Error(`crear ${username} → ${r.status}`);
     const c = await login(srv, role, username, 'temp123');
-    const ch = await c.post('/api/auth/change-password', { currentPassword: 'temp123', newPassword: `${username}1234` });
+    const ch = await c.post('/api/auth/change-password', { currentPassword: 'temp123', newPassword: password ?? `${username}1234` });
     if (ch.status !== 200) throw new Error(`cambiar clave ${username} → ${ch.status}`);
-    staff[username] = c;
+    staff[key ?? username] = c;
   }
   return staff;
+}
+
+/** Gerencia fija los precios (en céntimos) por nombre de producto. */
+export async function setPrices(st, prices) {
+  const cat = await st.gerencia.get('/api/catalog');
+  for (const [name, priceCents] of Object.entries(prices)) {
+    const p = cat.data.products.find((x) => x.name === name);
+    if (!p) throw new Error(`no existe el producto ${name}`);
+    const r = await st.gerencia.patch(`/api/products/${p.id}`, { priceCents });
+    if (r.status !== 200) throw new Error(`precio ${name} → ${r.status} ${JSON.stringify(r.data)}`);
+  }
+}
+
+export const DRINKS = ['Chicha de morada', 'Limonada frozen', 'Limonada de hierba luisa', 'Maracuyá', 'Aguaymanto'];
+export const DRINK_SIZES = ['Vaso', '1 L', '1.5 L'];
+
+/** Precios de gerencia para toda la carta inicial (pollos y bebidas en sus tres tamaños). */
+export async function priceAll(st, base = {}) {
+  const prices = {
+    '1/4 de pollo a la brasa': 1250, '1/2 pollo a la brasa': 2400, 'Pollo entero a la brasa': 4500,
+  };
+  for (const d of DRINKS) {
+    DRINK_SIZES.forEach((s, i) => { prices[`${d} · ${s}`] = [500, 1000, 1400][i]; });
+  }
+  await setPrices(st, { ...prices, ...base });
 }

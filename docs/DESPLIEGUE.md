@@ -23,8 +23,10 @@ No use el plan **gratuito** del servicio web: se apaga cuando no hay uso, tarda 
 4. Toque **Apply**. La primera compilación tarda unos minutos y ejecuta `npm ci --include=dev && npm run build`.
 5. Cuando diga **Live**, abra la dirección del servicio (algo como `https://kokorokito.onrender.com`).
 6. **Clave de instalación:** en Render → `kokorokito` → **Environment**, copie el valor de `SETUP_KEY`.
-7. En el sistema, complete la **Instalación inicial** con esa clave: se crea el primer cajero. **Guarde los 10 códigos de recuperación.**
-8. Entre como cajero y cree los usuarios de mozos y horneros en **Usuarios**. Luego haga la **apertura de caja**.
+7. En el sistema, complete la **Instalación** con esa clave: se crea la **cuenta de gerencia**. **Guarde los 10 códigos de recuperación.**
+8. Como gerencia, ponga los precios en **Carta y precios** y cree en **Usuarios** al cajero, los mozos y el hornero. Luego el cajero hace la **apertura de caja**.
+
+> **Si el sistema ya estaba instalado sin gerencia** (versión anterior): todos siguen ingresando normal y la pantalla de ingreso muestra **Crear cuenta de gerencia**. Use la misma `SETUP_KEY`; los datos se conservan.
 
 ### Variables de entorno
 
@@ -32,7 +34,7 @@ No use el plan **gratuito** del servicio web: se apaga cuando no hay uso, tarda 
 |---|---|---|
 | `NODE_ENV` | `production` | Cookies seguras, HTTPS obligatorio, exige base de datos |
 | `DATABASE_URL` | la crea Render | Conexión a PostgreSQL (red interna) |
-| `SETUP_KEY` | la genera Render | Clave para crear el primer cajero |
+| `SETUP_KEY` | la genera Render | Clave para crear la cuenta de gerencia |
 | `BUSINESS_NAME` | `Kokorokito` | Nombre en pantallas y en el reporte de WhatsApp |
 | `TZ` | `America/Lima` | Zona horaria (Perú) |
 

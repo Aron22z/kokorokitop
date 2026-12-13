@@ -71,7 +71,7 @@ export const PREP_LABEL = {
 
 export const PAY_LABEL = { PENDIENTE: 'Por cobrar', PAGADO: 'Cobrado' };
 
-export const ROLE_LABEL = { MOZO: 'Mozo', HORNERO: 'Hornero', CAJERO: 'Cajero' };
+export const ROLE_LABEL = { MOZO: 'Mozo', HORNERO: 'Hornero', CAJERO: 'Cajero', GERENCIA: 'Gerencia' };
 
 export const KIND_LABEL = { EFECTIVO: 'Efectivo', YAPE: 'Yape', PLIN: 'Plin', TARJETA: 'Tarjeta', OTRO: 'Otros medios' };
 

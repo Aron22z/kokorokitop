@@ -1,7 +1,7 @@
 import express from 'express';
 import { requireAuth } from '../auth.js';
 import { PAYMENT_KINDS } from '../config.js';
-import { badRequest, conflict, notFound, cleanText, assertCents, assertInt, limaDate } from '../util.js';
+import { badRequest, conflict, forbidden, notFound, cleanText, assertCents, assertInt, limaDate } from '../util.js';
 import { audit } from '../audit.js';
 import { getOpenSession, logChange, orderLabel } from '../services/orders.js';
 import { computeReport } from '../services/report.js';
@@ -32,6 +32,18 @@ export function cajaRoutes(ctx) {
   const r = express.Router();
   const { db } = ctx;
   const cajero = requireAuth(['CAJERO']);
+  const gerencia = requireAuth(['GERENCIA']);
+  const cajeroOrGerencia = requireAuth(['CAJERO', 'GERENCIA']);
+
+  // El cajero solo consulta y comparte la última caja (la del día); el historial completo es de gerencia.
+  async function viewableSessionId(req) {
+    const id = assertInt(Number(req.params.id), 'id', 1, 2 ** 31 - 1);
+    if (req.user.role !== 'GERENCIA') {
+      const last = (await db.query('SELECT id FROM caja_sessions ORDER BY jornada DESC LIMIT 1')).rows[0];
+      if (last?.id !== id) throw forbidden('El historial de cierres lo revisa gerencia', 'GERENCIA_ONLY');
+    }
+    return id;
+  }
 
   async function sessionById(q, id) {
     const s = (await q.query(`${SESSION_SELECT} WHERE cs.id = $1`, [id])).rows[0];
@@ -42,10 +54,11 @@ export function cajaRoutes(ctx) {
   r.get('/caja/current', requireAuth(), async (_req, res) => {
     const today = limaDate(ctx.now());
     const open = (await db.query(`${SESSION_SELECT} WHERE cs.status = 'ABIERTA'`)).rows[0] || null;
-    const todayRow = (await db.query('SELECT status FROM caja_sessions WHERE jornada = $1', [today])).rows[0];
+    const todayRow = (await db.query('SELECT id, status FROM caja_sessions WHERE jornada = $1', [today])).rows[0];
     res.json({
       today,
       todayStatus: todayRow ? todayRow.status : 'SIN_ABRIR',
+      todaySessionId: todayRow ? todayRow.id : null,
       session: open ? serializeSession(open) : null,
     });
   });
@@ -55,14 +68,9 @@ export function cajaRoutes(ctx) {
     const b = req.body ?? {};
     const cash = assertCents(b.cashInitialCents, 'Efectivo inicial', { allowZero: true });
     const yape = assertCents(b.yapeInitialCents, 'Yape inicial', { allowZero: true });
-    if (!Array.isArray(b.prices)) throw badRequest('Indique los precios del día');
-    const payload = new Map();
-    for (const p of b.prices) {
-      const pid = assertInt(Number(p?.productId), 'Producto', 1, 2 ** 31 - 1);
-      payload.set(pid, {
-        price: p.priceCents == null || p.priceCents === '' ? null : assertCents(p.priceCents, 'Precio'),
-        active: p.active === undefined ? undefined : Boolean(p.active),
-      });
+    // Los precios del día los define gerencia en la carta; el cajero no los cambia al abrir.
+    if (Array.isArray(b.prices) && b.prices.length) {
+      throw forbidden('Los precios los define gerencia en Carta y precios', 'PRICES_BY_GERENCIA');
     }
     const now = ctx.now();
     const today = limaDate(now);
@@ -78,42 +86,23 @@ export function cajaRoutes(ctx) {
         `SELECT p.*, c.name AS category_name FROM products p JOIN categories c ON c.id = p.category_id
           ORDER BY c.sort_order, c.name, p.sort_order, p.name FOR UPDATE OF p`,
       )).rows;
-      const plan = products.map((p) => {
-        const e = payload.get(p.id);
-        return {
-          p,
-          active: e?.active ?? p.active,
-          price: e && e.price !== undefined ? (e.price ?? (e.active === false ? p.price_cents : null)) : p.price_cents,
-        };
-      });
-      const missing = plan.filter((x) => x.active && x.price == null).map((x) => x.p.name);
-      if (missing.length) throw badRequest(`Falta el precio de: ${missing.join(', ')}`);
-
-      const snapshot = plan.filter((x) => x.active).map((x) => ({
-        productId: x.p.id, name: x.p.name, categoryName: x.p.category_name, priceCents: x.price,
+      const active = products.filter((p) => p.active);
+      const missing = active.filter((p) => p.price_cents == null).map((p) => p.name);
+      if (missing.length) {
+        throw badRequest(`Falta el precio de: ${missing.join(', ')}. Gerencia debe registrarlo en Carta y precios, o márquelo como agotado.`, 'MISSING_PRICE');
+      }
+      const snapshot = active.map((p) => ({
+        productId: p.id, name: p.name, categoryName: p.category_name, priceCents: p.price_cents,
       }));
       const s = (await q.query(
         `INSERT INTO caja_sessions (jornada, status, opened_by, opened_at, cash_initial_cents, yape_initial_cents, prices_snapshot)
          VALUES ($1, 'ABIERTA', $2, $3, $4, $5, $6::jsonb) RETURNING id`,
         [today, req.user.id, now, cash, yape, JSON.stringify(snapshot)],
       )).rows[0];
-      for (const x of plan) {
-        if (x.price !== x.p.price_cents || x.active !== x.p.active) {
-          await q.query('UPDATE products SET price_cents = $2, active = $3, updated_at = $4 WHERE id = $1', [x.p.id, x.price, x.active, now]);
-        }
-        if (x.price !== x.p.price_cents) {
-          await q.query(
-            `INSERT INTO price_changes (product_id, product_name, old_price_cents, new_price_cents, context, caja_session_id, user_id, created_at)
-             VALUES ($1, $2, $3, $4, 'APERTURA', $5, $6, $7)`,
-            [x.p.id, x.p.name, x.p.price_cents, x.price, s.id, req.user.id, now],
-          );
-        }
-      }
       await audit(q, { userId: req.user.id, action: 'CAJA_OPEN', entity: 'caja', entityId: s.id, details: { jornada: today, cashInitialCents: cash, yapeInitialCents: yape, prices: snapshot }, ip: req.ip, at: now });
       return s.id;
     });
     ctx.bus.emit('caja');
-    ctx.bus.emit('catalog');
     res.status(201).json({ session: serializeSession(await sessionById(db, id)) });
   });
 
@@ -158,7 +147,7 @@ export function cajaRoutes(ctx) {
   });
 
   // ---------- REPORTE DEL DÍA (en vivo) y vista previa del cierre ----------
-  r.get('/reports/today', cajero, async (_req, res) => {
+  r.get('/reports/today', cajeroOrGerencia, async (_req, res) => {
     const s = await getOpenSession(db);
     if (!s) throw conflict('No hay una caja abierta', 'CAJA_CERRADA');
     res.json({ report: await computeReport(db, s.id) });
@@ -249,7 +238,7 @@ export function cajaRoutes(ctx) {
   });
 
   // ---------- HISTORIAL DE CIERRES ----------
-  r.get('/caja/sessions', cajero, async (_req, res) => {
+  r.get('/caja/sessions', gerencia, async (_req, res) => {
     const rows = (await db.query(`${SESSION_SELECT} ORDER BY cs.jornada DESC LIMIT 400`)).rows;
     res.json({
       sessions: rows.map((s) => ({
@@ -263,21 +252,21 @@ export function cajaRoutes(ctx) {
     });
   });
 
-  r.get('/caja/sessions/:id', cajero, async (req, res) => {
-    const s = await sessionById(db, assertInt(Number(req.params.id), 'id', 1, 2 ** 31 - 1));
+  r.get('/caja/sessions/:id', cajeroOrGerencia, async (req, res) => {
+    const s = await sessionById(db, await viewableSessionId(req));
     const report = s.status === 'CERRADA' ? s.report : await computeReport(db, s.id);
     res.json({ session: serializeSession(s), report });
   });
 
-  r.get('/caja/sessions/:id/whatsapp', cajero, async (req, res) => {
-    const s = await sessionById(db, assertInt(Number(req.params.id), 'id', 1, 2 ** 31 - 1));
+  r.get('/caja/sessions/:id/whatsapp', cajeroOrGerencia, async (req, res) => {
+    const s = await sessionById(db, await viewableSessionId(req));
     const report = s.status === 'CERRADA' ? s.report : await computeReport(db, s.id);
     res.json({ text: buildWhatsappText(report) });
   });
 
-  // El cajero confirma que sí envió el mensaje (no se afirma el envío antes).
-  r.post('/caja/sessions/:id/shared', cajero, async (req, res) => {
-    const id = assertInt(Number(req.params.id), 'id', 1, 2 ** 31 - 1);
+  // Quien comparte confirma que sí envió el mensaje (no se afirma el envío antes).
+  r.post('/caja/sessions/:id/shared', cajeroOrGerencia, async (req, res) => {
+    const id = await viewableSessionId(req);
     const now = ctx.now();
     const row = await db.tx(async (q) => {
       const s = (await q.query('SELECT * FROM caja_sessions WHERE id = $1 FOR UPDATE', [id])).rows[0];

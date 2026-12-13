@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, bootstrapStaff } from './helpers.js';
+import { startServer, bootstrapStaff, priceAll } from './helpers.js';
 
 let srv;
 let st;
@@ -16,15 +16,8 @@ before(async () => {
   const cat = await st.cajero.get('/api/catalog');
   for (const p of cat.data.products) P[p.name] = p.id;
   for (const m of cat.data.paymentMethods) M[m.kind] = m.id;
-  const price = {
-    '1/4 de pollo a la brasa': 1250, '1/2 pollo a la brasa': 2400, 'Pollo entero a la brasa': 4500,
-    'Chicha de morada': 500, 'Limonada frozen': 800, 'Limonada de hierba luisa': 600, Maracuyá: 600, Aguaymanto: 700,
-  };
-  const r = await st.cajero.post('/api/caja/open', {
-    cashInitialCents: 10000,
-    yapeInitialCents: 5000,
-    prices: Object.entries(price).map(([n, c]) => ({ productId: P[n], priceCents: c, active: true })),
-  });
+  await priceAll(st, { 'Limonada frozen · Vaso': 800, 'Limonada de hierba luisa · Vaso': 600, 'Maracuyá · Vaso': 600, 'Aguaymanto · Vaso': 700 });
+  const r = await st.cajero.post('/api/caja/open', { cashInitialCents: 10000, yapeInitialCents: 5000 });
   assert.equal(r.status, 201, JSON.stringify(r.data));
   sessionId = r.data.session.id;
   today = r.data.session.jornada;
@@ -38,8 +31,8 @@ before(async () => {
     assert.equal(s.status, 200, JSON.stringify(s.data));
     return s.data.order;
   }
-  O.A = await confirmNew({ tipo: 'MESA', mesa: 1 }, [['1/4 de pollo a la brasa', 2], ['Chicha de morada', 2]]);
-  O.B = await confirmNew({ tipo: 'MESA', mesa: 2 }, [['Pollo entero a la brasa', 1], ['Limonada frozen', 1]]);
+  O.A = await confirmNew({ tipo: 'MESA', mesa: 1 }, [['1/4 de pollo a la brasa', 2], ['Chicha de morada · Vaso', 2]]);
+  O.B = await confirmNew({ tipo: 'MESA', mesa: 2 }, [['Pollo entero a la brasa', 1], ['Limonada frozen · Vaso', 1]]);
   O.C = await confirmNew({ tipo: 'LLEVAR' }, [['1/2 pollo a la brasa', 1]]);
   O.D = await confirmNew({ tipo: 'MESA', mesa: 4 }, [['1/4 de pollo a la brasa', 1]]);
 });
@@ -108,7 +101,7 @@ test('S4 dos cobros simultáneos del mismo pedido: solo uno se registra', async 
 });
 
 test('S4 otros medios configurables y anulación de cobro con autorización', async () => {
-  let r = await st.cajero.post('/api/payment-methods', { name: 'Transferencia' });
+  let r = await st.gerencia.post('/api/payment-methods', { name: 'Transferencia' });
   assert.equal(r.status, 201);
   assert.equal(r.data.method.kind, 'OTRO');
   M.TRANSF = r.data.method.id;
@@ -137,7 +130,7 @@ test('S5 contingencia: no va a cocina, no ocupa mesa, sin duplicados', async () 
     idempotencyKey: k, date: today, time: '00:05', ref: 'T-001', tipo: 'MESA', mesa: 4, notes: 'Corte de internet',
     items: [
       { productId: P['1/4 de pollo a la brasa'], quantity: 2, unitPriceCents: 1250 },
-      { productId: P['Chicha de morada'], quantity: 1, unitPriceCents: 500 },
+      { productId: P['Chicha de morada · Vaso'], quantity: 1, unitPriceCents: 500 },
     ],
     lines: [{ methodId: M.EFECTIVO, amountCents: 3000 }],
   };
@@ -224,11 +217,11 @@ test('S5 cierre: advierte pendientes, exige constancia y cuadra el dinero', asyn
   const q = Object.fromEntries(report.rankingByQuantity.map((p) => [p.name, p]));
   assert.equal(q['1/4 de pollo a la brasa'].quantity, 4);
   assert.equal(q['1/4 de pollo a la brasa'].revenueCents, 5000);
-  assert.equal(q['Chicha de morada'].quantity, 3);
+  assert.equal(q['Chicha de morada · Vaso'].quantity, 3);
   assert.deepEqual(report.rankingByQuantity.slice(0, 3).map((p) => p.name),
-    ['1/4 de pollo a la brasa', 'Chicha de morada', 'Pollo entero a la brasa']);
+    ['1/4 de pollo a la brasa', 'Chicha de morada · Vaso', 'Pollo entero a la brasa']);
   assert.deepEqual(report.rankingByRevenue.map((p) => p.name),
-    ['1/4 de pollo a la brasa', 'Pollo entero a la brasa', '1/2 pollo a la brasa', 'Chicha de morada', 'Limonada frozen']);
+    ['1/4 de pollo a la brasa', 'Pollo entero a la brasa', '1/2 pollo a la brasa', 'Chicha de morada · Vaso', 'Limonada frozen · Vaso']);
   assert.equal(report.bands.reduce((s, b) => s + b.salesCents, 0), 14200);
   assert.equal(report.bands.reduce((s, b) => s + b.ordersCount, 0), 4);
   const night = report.bands.find((b) => b.startHour === 23);
@@ -267,12 +260,14 @@ test('S5 mensaje de WhatsApp y volver a compartir sin duplicar', async () => {
   r = await st.cajero.post(`/api/caja/sessions/${sessionId}/shared`);
   assert.equal(r.data.shareCount, 2);
   r = await st.cajero.get('/api/caja/sessions');
+  assert.equal(r.status, 403, 'el historial completo es de gerencia');
+  r = await st.gerencia.get('/api/caja/sessions');
   assert.equal(r.data.sessions.length, 1);
   assert.equal(r.data.sessions[0].totalSalesCents, 14200);
 });
 
 test('S5 el cierre es inmutable y no se reabre la misma jornada', async () => {
-  let r = await st.cajero.post('/api/caja/open', { cashInitialCents: 0, yapeInitialCents: 0, prices: [] });
+  let r = await st.cajero.post('/api/caja/open', { cashInitialCents: 0, yapeInitialCents: 0 });
   assert.equal(r.status, 409);
   await assert.rejects(srv.db.query("UPDATE caja_sessions SET report = '{}'::jsonb WHERE id = $1", [sessionId]));
   await assert.rejects(srv.db.query('DELETE FROM orders WHERE id = $1', [O.A.id]));
@@ -283,8 +278,8 @@ test('S5 nueva jornada: se cobra el pendiente y el historial anterior no cambia'
   srv.clock.offsetMs = 24 * 3600 * 1000;
   let r = await st.cajero.get('/api/caja/current');
   assert.equal(r.data.todayStatus, 'SIN_ABRIR');
-  r = await st.cajero.post('/api/caja/open', { cashInitialCents: 19000, yapeInitialCents: 6700, prices: [] });
-  assert.equal(r.status, 201, 'los precios del día anterior vienen precargados');
+  r = await st.cajero.post('/api/caja/open', { cashInitialCents: 19000, yapeInitialCents: 6700 });
+  assert.equal(r.status, 201, 'los precios de gerencia siguen vigentes');
   const s2 = r.data.session.id;
   r = await st.cajero.post(`/api/orders/${O.D.id}/pay`, { idempotencyKey: key(), lines: [{ methodId: M.EFECTIVO, amountCents: 1250 }] });
   assert.equal(r.status, 200);
@@ -292,6 +287,12 @@ test('S5 nueva jornada: se cobra el pendiente y el historial anterior no cambia'
   assert.equal(r.data.report.sales.totalCents, 1250);
   assert.equal(r.data.report.session.id, s2);
   r = await st.cajero.get(`/api/caja/sessions/${sessionId}`);
+  assert.equal(r.status, 403, 'el cajero solo ve la última caja; lo anterior lo revisa gerencia');
+  r = await st.cajero.get(`/api/caja/sessions/${sessionId}/whatsapp`);
+  assert.equal(r.status, 403);
+  r = await st.cajero.get(`/api/caja/sessions/${s2}`);
+  assert.equal(r.status, 200, 'la caja en curso sí la ve');
+  r = await st.gerencia.get(`/api/caja/sessions/${sessionId}`);
   assert.equal(r.data.report.sales.totalCents, 14200);
   assert.equal(r.data.session.status, 'CERRADA');
 });

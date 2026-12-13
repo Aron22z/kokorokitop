@@ -1,12 +1,13 @@
 # Kokorokito · Sistema de pedidos, cocina y caja
 
-Sistema web en la nube para la pollería **Kokorokito**. Tiene tres perfiles:
+Sistema web en la nube para la pollería **Kokorokito**. Tiene cuatro perfiles:
 
 | Perfil | Dispositivo | Qué hace |
 |---|---|---|
 | **Mozo** | Celular | 8 mesas y para llevar, borradores, confirmar y enviar con número correlativo, modificaciones registradas, entregar, pedir la cuenta |
 | **Hornero** | Pantalla horizontal | Tablero en tiempo real: Recibidos → En preparación → Listos, avisos de pedidos modificados o anulados, sonido |
-| **Cajero** | Computadora | Apertura con precios del día, cobros con pago dividido y vuelto, talonarios, movimientos, cierre con cuadre, reporte por WhatsApp, historial, carta, usuarios y auditoría |
+| **Cajero** | Computadora | Apertura de caja (efectivo y Yape), productos agotados, cobros con pago dividido y vuelto, talonarios, movimientos, cierre con cuadre y reporte por WhatsApp |
+| **Gerencia** | Computadora o celular | Resumen del día en vivo, historial de cierres, carta y precios (bebidas en vaso, 1 L y 1.5 L), usuarios, auditoría y recuperación de cuenta |
 
 ## Tecnología
 
@@ -25,6 +26,7 @@ Sistema web en la nube para la pollería **Kokorokito**. Tiene tres perfiles:
 - [Manual del mozo](docs/MANUAL-MOZO.md)
 - [Manual del hornero](docs/MANUAL-HORNERO.md)
 - [Manual del cajero](docs/MANUAL-CAJERO.md)
+- [Manual de gerencia](docs/MANUAL-GERENCIA.md)
 - [Especificación original](docs/ESPECIFICACION.md) · [Plan del MVP](docs/PLAN-MVP.md) · [Propuesta de tecnologías](docs/PROPUESTA-TECNOLOGIAS.md)
 
 ## Comandos

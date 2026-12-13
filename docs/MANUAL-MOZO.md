@@ -4,11 +4,11 @@ Para tomar pedidos desde el celular.
 
 ## 1. Ingresar
 
-1. Abra en el celular el enlace del sistema que le dio el cajero.
+1. Abra en el celular el enlace del sistema que le dio gerencia.
    *Consejo:* en el menú del navegador elija **"Agregar a la pantalla de inicio"**. Así tendrá un ícono como el de una aplicación.
 2. Toque **MOZO**.
 3. Escriba su **usuario** y su **contraseña**.
-4. La primera vez, el sistema le pide **cambiar la contraseña temporal** que le dio el cajero por una propia de al menos 6 caracteres.
+4. La primera vez, el sistema le pide **cambiar la contraseña temporal** que le dio gerencia por una propia de al menos 6 caracteres.
 
 > Si aparece **"La caja aún no está abierta"**, espere a que el cajero haga la apertura del día. Mientras tanto no se pueden tomar pedidos.
 
@@ -30,7 +30,7 @@ Cuando hay pedidos listos, arriba aparece un aviso **"N pedidos listos para entr
 ## 3. Tomar un pedido de mesa
 
 1. Toque una **mesa libre**.
-2. En la pestaña **Carta**, toque cada producto. Cada toque suma 1, y el número en la esquina muestra cuántos lleva. Use los filtros de categoría (Todo, Pollos, Bebidas…) para encontrarlos más rápido.
+2. En la pestaña **Carta**, toque cada producto. Cada toque suma 1, y el número en la esquina muestra cuántos lleva. Use los filtros de categoría (Todo, Pollos, Bebidas…) para encontrarlos más rápido. Cada bebida aparece en sus tamaños (**Vaso**, **1 L** y **1.5 L**); toque el tamaño que pidió el cliente. Lo agotado no aparece.
 3. Pase a la pestaña **Pedido** para revisar:
    - con **−** y **+** cambia la cantidad (el tacho quita el producto);
    - en **Observación** escriba detalles del producto, por ejemplo "pierna, sin ensalada";

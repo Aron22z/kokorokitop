@@ -41,9 +41,9 @@ Luego apunte `DATABASE_URL` del servicio web a esa base y redepliegue.
 
 | Situación | Qué hacer |
 |---|---|
-| Un mozo u hornero olvidó su clave | Cajero → **Usuarios → Clave** (contraseña temporal) |
-| El cajero olvidó su clave | Ingreso → CAJERO → **¿Olvidó su contraseña?** con un código de recuperación |
-| El cajero no tiene códigos y no hay otro cajero | Ver abajo |
+| Un mozo, hornero o cajero olvidó su clave | Gerencia → **Usuarios → Clave** (contraseña temporal) |
+| Gerencia olvidó su clave | Ingreso → GERENCIA → **¿Olvidó su contraseña?** con un código de recuperación |
+| Gerencia no tiene códigos y no hay otra cuenta de gerencia | Ver abajo |
 
 Para el último caso, abra en Render → `kokorokito` → **Shell** y ejecute:
 
@@ -64,7 +64,7 @@ Al ingresar, la persona debe cambiarla. Luego conviene generar códigos de recup
 
 - **Nombre del negocio:** variable `BUSINESS_NAME`. Cambie el valor en Render → Environment y se reinicia solo. El logo de la marca dice "Kocorokito" y la especificación "KOKOROKITO"; confirme con el cliente la ortografía correcta.
 - **Número de mesas:** constante `MESAS` en `server/config.js` (8).
-- **Platos, precios y medios de pago:** desde la pantalla del cajero; no requiere programar.
+- **Platos, tamaños, precios y medios de pago:** desde la pantalla de gerencia (**Carta y precios**); no requiere programar.
 
 ## 5. Desarrollo local (para el programador)
 

@@ -1,7 +1,7 @@
 // Casos encontrados en la revisión de código y de seguridad.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, bootstrapStaff } from './helpers.js';
+import { startServer, bootstrapStaff, priceAll } from './helpers.js';
 
 let srv;
 let st;
@@ -11,11 +11,7 @@ const M = {};
 const key = () => `k-${Math.random().toString(36).slice(2)}-${Date.now()}`;
 
 async function openCaja() {
-  const r = await st.cajero.post('/api/caja/open', {
-    cashInitialCents: 0,
-    yapeInitialCents: 0,
-    prices: Object.values(P).map((id) => ({ productId: id, priceCents: 1000, active: true })),
-  });
+  const r = await st.cajero.post('/api/caja/open', { cashInitialCents: 0, yapeInitialCents: 0 });
   assert.equal(r.status, 201, JSON.stringify(r.data));
   return r.data.session;
 }
@@ -41,6 +37,7 @@ before(async () => {
   const cat = await st.cajero.get('/api/catalog');
   for (const p of cat.data.products) P[p.name] = p.id;
   for (const m of cat.data.paymentMethods) M[m.kind] = m.id;
+  await priceAll(st);
   await openCaja();
 });
 after(async () => srv.close());
@@ -125,7 +122,7 @@ test('el mozo no anula ni reduce un pedido ya entregado; el cajero sí puede anu
   // Un adicional pedido después de la entrega sí se puede quitar.
   r = await st.luis.post(`/api/orders/${o.id}/save`, {
     version: delivered.version,
-    items: [{ id: item.id, productId: item.productId, quantity: 2, notes: '' }, { productId: P['Chicha de morada'], quantity: 1, notes: '' }],
+    items: [{ id: item.id, productId: item.productId, quantity: 2, notes: '' }, { productId: P['Chicha de morada · Vaso'], quantity: 1, notes: '' }],
   });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   r = await st.luis.post(`/api/orders/${o.id}/save`, {
@@ -138,9 +135,9 @@ test('el mozo no anula ni reduce un pedido ya entregado; el cajero sí puede anu
   assert.equal(r.data.order.prepStatus, 'ANULADO');
 });
 
-test('recuperación: el mismo error exista o no el cajero, aunque la nueva clave sea corta', async () => {
+test('recuperación: el mismo error exista o no la cuenta de gerencia, aunque la nueva clave sea corta', async () => {
   const anon = srv.client();
-  const a = await anon.post('/api/auth/recover', { username: 'ana', code: 'XXXX-XXXX', newPassword: 'abc' });
+  const a = await anon.post('/api/auth/recover', { username: 'gina', code: 'XXXX-XXXX', newPassword: 'abc' });
   const b = await anon.post('/api/auth/recover', { username: 'nadie', code: 'XXXX-XXXX', newPassword: 'abc' });
   assert.equal(a.status, 400);
   assert.equal(b.status, 400);
@@ -148,7 +145,7 @@ test('recuperación: el mismo error exista o no el cajero, aunque la nueva clave
 });
 
 test('los errores de duplicado no revelan nombres internos', async () => {
-  const r = await st.cajero.post('/api/users', { username: 'luis', role: 'MOZO', fullName: 'Otro Luis', password: 'temp1234' });
+  const r = await st.gerencia.post('/api/users', { username: 'luis', role: 'MOZO', fullName: 'Otro Luis', password: 'temp1234' });
   assert.equal(r.status, 409);
   assert.equal(r.data.constraint, undefined);
 });

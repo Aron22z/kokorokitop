@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
 import { useLive } from './live.jsx';
-import { Icon, Loading, ErrorBox, Empty, Notice, Modal, useToast } from './ui.jsx';
+import { Icon, Loading, ErrorBox, Empty, Notice, Modal, useSession, useToast } from './ui.jsx';
 import { money, fmtDate, fmtTime, fmtDateTime, fmtDateLong, plural, KIND_LABEL, DIFF_LABEL } from './format.js';
 import { PageHead, go } from './CajeroShared.jsx';
 
@@ -55,6 +55,7 @@ function Diff({ v }) {
 // Reporte de una jornada (en vivo si está abierta; guardado si está cerrada)
 // ---------------------------------------------------------------------------
 export function SessionReportPage({ id }) {
+  const { user } = useSession();
   const data = useLive(() => api.get(`/caja/sessions/${id}`), ['caja', 'orders'], [id]);
   const [share, setShare] = useState(false);
   useEffect(() => {
@@ -76,7 +77,9 @@ export function SessionReportPage({ id }) {
           ? `Cerrado por ${session.closedBy?.name} el ${fmtDateTime(session.closedAt)}${session.shareCount ? ` · compartido ${plural(session.shareCount, 'vez', 'veces')}` : ''}`
           : 'La caja sigue abierta: las cifras cambian con cada cobro.'}
       >
-        <button type="button" className="btn btn-ghost" onClick={() => go('historial')}><Icon name="back" /> Historial</button>
+        {user.role === 'GERENCIA'
+          ? <button type="button" className="btn btn-ghost" onClick={() => go('historial')}><Icon name="back" /> Historial</button>
+          : <button type="button" className="btn btn-ghost" onClick={() => go('resumen')}><Icon name="back" /> Resumen</button>}
         <button type="button" className="btn btn-ghost" onClick={() => window.print()}><Icon name="printer" /> Imprimir</button>
         {closed && <button type="button" className="btn btn-primary" onClick={() => setShare(true)}><Icon name="chat" /> Compartir por WhatsApp</button>}
       </PageHead>
