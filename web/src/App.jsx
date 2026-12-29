@@ -7,9 +7,13 @@ import MozoApp from './Mozo.jsx';
 import HorneroApp from './Kitchen.jsx';
 import CajeroApp from './Cajero.jsx';
 import GerenciaApp from './Gerencia.jsx';
+import { ROLE_LABEL } from './format.js';
+
+const SCREENS = { MOZO: MozoApp, HORNERO: HorneroApp, CAJERO: CajeroApp, GERENCIA: GerenciaApp };
 
 export default function App() {
   const [boot, setBoot] = useState({ loading: true });
+  const [view, setView] = useState(() => (SCREENS[localStorage.getItem('kk_view')] ? localStorage.getItem('kk_view') : 'GERENCIA'));
 
   const load = useCallback(async () => {
     setBoot({ loading: true });
@@ -49,9 +53,18 @@ export default function App() {
     setBoot((b) => ({ ...b, user: null, expired: false }));
   }, []);
 
+  // El administrador usa las mismas cuatro pantallas y elige cuál ver; los permisos los decide el servidor.
+  const isAdmin = boot.user?.role === 'ADMIN';
+  const user = useMemo(() => (isAdmin ? { ...boot.user, role: view, isAdmin } : boot.user), [boot.user, isAdmin, view]);
+  const changeView = (role) => {
+    localStorage.setItem('kk_view', role);
+    window.history.replaceState(null, '', window.location.pathname);
+    setView(role);
+  };
+
   const session = useMemo(
-    () => (boot.user ? { user: boot.user, businessName: boot.businessName, mesas: boot.mesas || 8, logout } : null),
-    [boot.user, boot.businessName, boot.mesas, logout],
+    () => (user ? { user, businessName: boot.businessName, mesas: boot.mesas || 8, logout } : null),
+    [user, boot.businessName, boot.mesas, logout],
   );
 
   useEffect(() => {
@@ -97,11 +110,20 @@ export default function App() {
     );
   }
 
-  const Screen = { MOZO: MozoApp, HORNERO: HorneroApp, CAJERO: CajeroApp, GERENCIA: GerenciaApp }[boot.user.role];
+  const Screen = SCREENS[user.role];
   return (
     <SessionContext.Provider value={session}>
       <LiveProvider key={boot.user.id}>
-        <Screen />
+        {isAdmin ? (
+          <div className="admin-view">
+            <nav className="admin-bar no-print" aria-label="Cambiar de perfil">
+              {Object.keys(SCREENS).map((role) => (
+                <button key={role} type="button" aria-pressed={role === view} onClick={() => changeView(role)}>{ROLE_LABEL[role]}</button>
+              ))}
+            </nav>
+            <Screen key={view} />
+          </div>
+        ) : <Screen />}
       </LiveProvider>
     </SessionContext.Provider>
   );

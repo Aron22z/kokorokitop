@@ -109,7 +109,7 @@ export function Topbar({ children, showClock = true }) {
         {showClock && <Clock />}
         <div className="who">
           <b>{user.fullName}</b>
-          <span>{ROLE_LABEL[user.role]}</span>
+          <span>{user.isAdmin ? ROLE_LABEL.ADMIN : ROLE_LABEL[user.role]}</span>
         </div>
         <button type="button" className="icon-btn" onClick={() => setPwd(true)} aria-label="Cambiar mi contraseña" title="Cambiar mi contraseña">
           <Icon name="key" />

@@ -1,6 +1,6 @@
 import express from 'express';
 import { MESAS } from '../config.js';
-import { requireAuth } from '../auth.js';
+import { hasRole, requireAuth } from '../auth.js';
 import { badRequest, conflict, forbidden, cleanText, assertInt, constraintOf } from '../util.js';
 import { audit } from '../audit.js';
 import {
@@ -49,7 +49,7 @@ export function orderRoutes(ctx) {
 
   // Cobros e historial completo solo para el cajero.
   const respond = async (req, res, id, status = 200) => {
-    const full = req.user.role === 'CAJERO';
+    const full = hasRole(req.user, 'CAJERO');
     res.status(status).json({ order: await loadOrder(db, id, { changes: full, payments: full }) });
   };
   const changed = () => ctx.bus.emit('orders');
@@ -287,7 +287,7 @@ export function orderRoutes(ctx) {
       const o = await lockOrder(q, id);
       assertEditable(o);
       if (o.prep_status === 'BORRADOR') throw conflict('Un borrador se descarta, no se anula');
-      if (req.user.role !== 'CAJERO' && wasDelivered(o)) throw forbidden(DELIVERED_MSG, 'DELIVERED');
+      if (!hasRole(req.user, 'CAJERO') && wasDelivered(o)) throw forbidden(DELIVERED_MSG, 'DELIVERED');
       const items = (await q.query("SELECT * FROM order_items WHERE order_id = $1 AND status = 'ACTIVO'", [id])).rows;
       for (const it of items) {
         await q.query("UPDATE order_items SET status = 'CANCELADO', cancelled_at = $2, updated_at = $2 WHERE id = $1", [it.id, now]);

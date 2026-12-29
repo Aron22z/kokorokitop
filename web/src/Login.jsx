@@ -8,6 +8,7 @@ const ROLES = [
   { role: 'CAJERO', title: 'CAJERO', sub: 'Apertura, cobros y cierre de caja', icon: 'cash' },
   { role: 'GERENCIA', title: 'GERENCIA', sub: 'Carta y precios, usuarios, historial y auditoría', icon: 'chart' },
 ];
+const ADMIN = { role: 'ADMIN', title: 'ADMINISTRADOR' };
 
 function Shell({ businessName, children }) {
   return (
@@ -62,7 +63,10 @@ export function Login({ businessName, expired, needsGerencia, onCreateGerencia, 
             </Notice>
           </div>
         )}
-        <p className="login-foot">Sistema de pedidos, cocina y caja</p>
+        <p className="login-foot">
+          Sistema de pedidos, cocina y caja<br />
+          <button type="button" className="btn-link" onClick={() => setRole(ADMIN.role)}>Acceso de administrador</button>
+        </p>
       </Shell>
     );
   }
@@ -75,7 +79,8 @@ export function Login({ businessName, expired, needsGerencia, onCreateGerencia, 
     );
   }
 
-  const current = ROLES.find((r) => r.role === role);
+  const canRecover = role === 'GERENCIA' || role === ADMIN.role;
+  const current = role === ADMIN.role ? ADMIN : ROLES.find((r) => r.role === role);
   return (
     <Shell businessName={businessName}>
       <h2>Ingreso de {current.title.toLowerCase()}</h2>
@@ -97,12 +102,12 @@ export function Login({ businessName, expired, needsGerencia, onCreateGerencia, 
           <button type="button" className="btn-link" onClick={() => { setRole(null); setError(null); }}>
             Cambiar de perfil
           </button>
-          {role === 'GERENCIA' && (
+          {canRecover && (
             <button type="button" className="btn-link" onClick={() => setMode('recover')}>¿Olvidó su contraseña?</button>
           )}
         </div>
       </form>
-      {role !== 'GERENCIA' && <p className="login-foot">¿Olvidó su contraseña? Pida a gerencia que la restablezca.</p>}
+      {!canRecover && <p className="login-foot">¿Olvidó su contraseña? Pida a gerencia que la restablezca.</p>}
     </Shell>
   );
 }
@@ -132,11 +137,11 @@ function Recover({ onBack }) {
   };
   return (
     <form className="stack" onSubmit={submit}>
-      <h2>Recuperar acceso de gerencia</h2>
+      <h2>Recuperar acceso</h2>
       <p className="small" style={{ color: 'var(--beige-300)' }}>
         Use uno de los códigos de recuperación que guardó al instalar el sistema. Cada código sirve una sola vez.
       </p>
-      <Field label="Usuario de gerencia">
+      <Field label="Usuario">
         <input className="input" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} required />
       </Field>
       <Field label="Código de recuperación">

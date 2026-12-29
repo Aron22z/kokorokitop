@@ -231,6 +231,7 @@ export function UsuariosPage() {
   const [reset, setReset] = useState(null);
   const [toggle, setToggle] = useState(null);
   const rows = users.data || [];
+  const canEdit = (u) => u.role !== 'ADMIN' || me.isAdmin;
   return (
     <>
       <PageHead title="Usuarios" sub="Cree las cuentas de mozos, horneros, cajeros y gerencia. Cada persona usa su propio usuario.">
@@ -254,8 +255,8 @@ export function UsuariosPage() {
                     </td>
                     <td className="small">{u.lastSeenAt ? fmtDateTime(u.lastSeenAt) : '—'}</td>
                     <td className="r nowrap">
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(u)}><Icon name="edit" size={16} /> Editar</button>{' '}
-                      {u.id !== me.id && (
+                      {canEdit(u) && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(u)}><Icon name="edit" size={16} /> Editar</button>}{' '}
+                      {canEdit(u) && u.id !== me.id && (
                         <>
                           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReset(u)}><Icon name="key" size={16} /> Clave</button>{' '}
                           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setToggle(u)}>{u.active ? 'Desactivar' : 'Activar'}</button>
@@ -324,6 +325,7 @@ function UserModal({ user, isSelf, onClose }) {
         <Field label="Perfil">
           <select className="input" value={form.role} onChange={set('role')} disabled={isSelf}>
             <option value="MOZO">Mozo</option><option value="HORNERO">Hornero</option><option value="CAJERO">Cajero</option><option value="GERENCIA">Gerencia</option>
+            {user?.role === 'ADMIN' && <option value="ADMIN">Administrador</option>}
           </select>
         </Field>
         {!user && (

@@ -1,6 +1,6 @@
 import express from 'express';
-import { ROLES } from '../config.js';
-import { badRequest, notFound, cleanText, assertInt } from '../util.js';
+import { ADMIN, ROLES } from '../config.js';
+import { badRequest, forbidden, notFound, cleanText, assertInt } from '../util.js';
 import { hashPassword, validatePassword, normalizeUsername, revokeUserSessions, requireAuth } from '../auth.js';
 import { audit } from '../audit.js';
 
@@ -40,6 +40,10 @@ export function userRoutes(ctx) {
     if (!u) throw notFound('Usuario no encontrado');
     return u;
   }
+  // Al administrador del sistema solo lo cambia un administrador; gerencia lo ve en la lista.
+  function protectAdmin(req, u) {
+    if (u.role === ADMIN && req.user.role !== ADMIN) throw forbidden('La cuenta del administrador del sistema no se cambia desde gerencia', 'ADMIN_ONLY');
+  }
   const idParam = (req) => assertInt(Number(req.params.id), 'id', 1, 2 ** 31 - 1);
 
   r.get('/users', gerencia, async (_req, res) => {
@@ -75,10 +79,11 @@ export function userRoutes(ctx) {
     const now = ctx.now();
     const user = await db.tx(async (q) => {
       const u = await loadUser(q, id);
+      protectAdmin(req, u);
       const next = {
         fullName: req.body?.fullName !== undefined ? cleanText(req.body.fullName, 'El nombre', { required: true, max: 80 }) : u.full_name,
         username: req.body?.username !== undefined ? normalizeUsername(req.body.username) : u.username,
-        role: req.body?.role !== undefined ? parseRole(req.body.role) : u.role,
+        role: req.body?.role !== undefined && req.body.role !== u.role ? parseRole(req.body.role) : u.role,
       };
       if (next.role !== u.role) {
         if (u.id === req.user.id) throw badRequest('No puede cambiar su propio perfil');
@@ -109,6 +114,7 @@ export function userRoutes(ctx) {
     const now = ctx.now();
     await db.tx(async (q) => {
       const u = await loadUser(q, id);
+      protectAdmin(req, u);
       await q.query(
         'UPDATE users SET password_hash = $2, must_change_password = TRUE, updated_at = $3 WHERE id = $1',
         [id, hash, now],
@@ -127,6 +133,7 @@ export function userRoutes(ctx) {
     const now = ctx.now();
     const user = await db.tx(async (q) => {
       const u = await loadUser(q, id);
+      protectAdmin(req, u);
       if (!active && u.role === 'GERENCIA' && (await activeGerencias(q, u.id)) === 0) {
         throw badRequest('Debe quedar al menos una cuenta de gerencia activa');
       }

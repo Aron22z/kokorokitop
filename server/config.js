@@ -4,6 +4,8 @@ export const TIME_ZONE = 'America/Lima'; // Perú: UTC-5 fijo, sin horario de ve
 export const LIMA_OFFSET = '-05:00';
 export const MESAS = 8;
 export const ROLES = ['MOZO', 'HORNERO', 'CAJERO', 'GERENCIA'];
+// Administrador del sistema: entra a los cuatro perfiles. Solo se crea desde la consola del hosting.
+export const ADMIN = 'ADMIN';
 export const SESSION_DAYS = 7;
 export const SESSION_COOKIE = 'kk_session';
 export const MIN_PASSWORD = 6;

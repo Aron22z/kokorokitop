@@ -60,6 +60,16 @@ El comando:
 
 Al ingresar, la persona debe cambiarla. Luego conviene generar códigos de recuperación nuevos en **Mi cuenta**.
 
+### Administrador del sistema
+
+Entra a los cuatro perfiles y cambia entre ellos con la barra superior. Ingreso → **Acceso de administrador**. Solo se crea desde Render → `kokorokito` → **Shell**:
+
+```powershell
+npm run create-admin -- USUARIO "Nombre completo"
+```
+
+Muestra una contraseña temporal una sola vez. Gerencia ve la cuenta en **Usuarios**, pero no puede cambiarla. Todo lo que hace queda en la auditoría con su nombre.
+
 ## 4. Cambios de configuración
 
 - **Nombre del negocio:** variable `BUSINESS_NAME`. Cambie el valor en Render → Environment y se reinicia solo. El logo de la marca dice "Kocorokito" y la especificación "KOKOROKITO"; confirme con el cliente la ortografía correcta.

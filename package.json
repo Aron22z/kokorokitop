@@ -13,7 +13,8 @@
     "build": "vite build",
     "start": "node server/index.js",
     "test": "node --test --test-concurrency=1 test/",
-    "reset-password": "node server/reset-password.js"
+    "reset-password": "node server/reset-password.js",
+    "create-admin": "node server/create-admin.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireAuth } from '../auth.js';
+import { hasRole, requireAuth } from '../auth.js';
 import { PAYMENT_KINDS } from '../config.js';
 import { badRequest, conflict, forbidden, notFound, cleanText, assertCents, assertInt, limaDate } from '../util.js';
 import { audit } from '../audit.js';
@@ -38,7 +38,7 @@ export function cajaRoutes(ctx) {
   // El cajero solo consulta y comparte la última caja (la del día); el historial completo es de gerencia.
   async function viewableSessionId(req) {
     const id = assertInt(Number(req.params.id), 'id', 1, 2 ** 31 - 1);
-    if (req.user.role !== 'GERENCIA') {
+    if (!hasRole(req.user, 'GERENCIA')) {
       const last = (await db.query('SELECT id FROM caja_sessions ORDER BY jornada DESC LIMIT 1')).rows[0];
       if (last?.id !== id) throw forbidden('El historial de cierres lo revisa gerencia', 'GERENCIA_ONLY');
     }

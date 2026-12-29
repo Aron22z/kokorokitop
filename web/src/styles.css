@@ -409,3 +409,10 @@ body:has(.bottom-nav) .toasts, body:has(.action-bar) .toasts { bottom: calc(150p
   .topbar, .sidebar, .no-print { display: none !important; }
   .cajero { display: block; }
 }
+
+/* ---------- Administrador: cambio de perfil ---------- */
+.admin-bar { height: 48px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px 8px; background: var(--wood-900); }
+.admin-bar button { min-width: 0; border: 0; border-radius: 8px; background: transparent; color: var(--beige-100); font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+.admin-bar button[aria-pressed='true'] { background: var(--gold-500); color: var(--wood-900); }
+.admin-view .kitchen { height: calc(100dvh - 48px); }
+.admin-view .mozo, .admin-view .cajero, .admin-view .editor { min-height: calc(100dvh - 48px); }

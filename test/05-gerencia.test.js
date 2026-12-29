@@ -26,7 +26,7 @@ test('la instalación crea la cuenta de GERENCIA, que entra con su propio perfil
   r = await c.post('/api/auth/login', { role: 'GERENCIA', username: 'gina', password: 'gerencia123' });
   assert.equal(r.status, 200);
   r = await c.post('/api/auth/login', { role: 'ADMIN', username: 'gina', password: 'gerencia123' });
-  assert.equal(r.status, 400);
+  assert.equal(r.status, 403);
   r = await srv.client().get('/api/setup/status');
   assert.equal(r.data.needsSetup, false);
   assert.equal(r.data.needsGerencia, false);

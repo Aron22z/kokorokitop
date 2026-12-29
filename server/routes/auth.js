@@ -1,5 +1,5 @@
 import express from 'express';
-import { BUSINESS_NAME, MESAS, RECOVERY_CODES, ROLES } from '../config.js';
+import { ADMIN, BUSINESS_NAME, MESAS, RECOVERY_CODES, ROLES } from '../config.js';
 import { HttpError, badRequest, conflict, forbidden, cleanText } from '../util.js';
 import {
   hashPassword, verifyPassword, dummyVerify, validatePassword, normalizeUsername, createSession,
@@ -74,7 +74,7 @@ export function authRoutes(ctx) {
   // ---------- Ingreso ----------
   r.post('/auth/login', async (req, res) => {
     const { role, password } = req.body ?? {};
-    if (!ROLES.includes(role)) throw badRequest('Seleccione un perfil');
+    if (!ROLES.includes(role) && role !== ADMIN) throw badRequest('Seleccione un perfil');
     const username = String(req.body?.username ?? '').trim().toLowerCase();
     if (!username || typeof password !== 'string') throw badRequest('Ingrese usuario y contraseña');
     const key = `login:${req.ip}:${username}`;
@@ -137,7 +137,7 @@ export function authRoutes(ctx) {
     const username = String(req.body?.username ?? '').trim().toLowerCase();
     const { code, newPassword } = req.body ?? {};
     const invalid = badRequest('Usuario o código de recuperación incorrectos');
-    const user = (await db.query("SELECT * FROM users WHERE username = $1 AND role = 'GERENCIA' AND active", [username])).rows[0];
+    const user = (await db.query("SELECT * FROM users WHERE username = $1 AND role IN ('GERENCIA', 'ADMIN') AND active", [username])).rows[0];
     // Sin pistas: mismo mensaje y mismo trabajo (scrypt) exista o no el usuario o el código.
     const usable = user && typeof code === 'string'
       ? (await db.query(

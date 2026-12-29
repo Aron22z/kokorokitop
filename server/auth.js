@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
-import { SESSION_COOKIE, SESSION_DAYS, MIN_PASSWORD } from './config.js';
+import { ADMIN, SESSION_COOKIE, SESSION_DAYS, MIN_PASSWORD } from './config.js';
 import { HttpError, badRequest, forbidden } from './util.js';
 
 const scrypt = promisify(crypto.scrypt);
@@ -155,13 +155,16 @@ export function sessionLoader(ctx) {
   };
 }
 
+/** ¿El usuario puede actuar con este perfil? ADMIN puede con todos. */
+export const hasRole = (user, role) => user.role === role || user.role === ADMIN;
+
 export function requireAuth(roles = [], { allowMustChange = false } = {}) {
   return (req, _res, next) => {
     if (!req.user) throw new HttpError(401, 'Sesión no iniciada o vencida', 'UNAUTHENTICATED');
     if (req.user.mustChangePassword && !allowMustChange) {
       throw forbidden('Debe cambiar su contraseña antes de continuar', 'MUST_CHANGE_PASSWORD');
     }
-    if (roles.length && !roles.includes(req.user.role)) throw forbidden();
+    if (roles.length && !roles.some((role) => hasRole(req.user, role))) throw forbidden();
     next();
   };
 }
